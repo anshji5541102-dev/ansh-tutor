@@ -51,6 +51,7 @@ import {
   CheckSquare,
   Settings,
   Edit3,
+  Loader2,
 } from "lucide-react";
 
 // ==========================================
@@ -899,6 +900,17 @@ function AdminPortalContent() {
     }
     return () => clearInterval(timer);
   }, [confirmModal.isOpen, confirmModal.step, confirmModal.countdown]);
+
+  // Support ESC key to safely dismiss confirmation modal (when not processing)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && confirmModal.isOpen && !confirmModal.isProcessing) {
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [confirmModal.isOpen, confirmModal.isProcessing]);
 
   const askConfirmation = (opts: {
     title: string;
@@ -1846,6 +1858,7 @@ function AdminPortalContent() {
                             onClick={() => {
                               askConfirmation({
                                 title: "Delete Recorded Video Lecture?",
+                                itemName: lec.title,
                                 description: `Are you sure you want to delete lecture "${lec.title}" (${lec.chapter})?`,
                                 confirmText: "Yes, Delete Lecture",
                                 isDanger: true,
@@ -1924,6 +1937,7 @@ function AdminPortalContent() {
                             onClick={() => {
                               askConfirmation({
                                 title: "Delete Lecture Notes PDF?",
+                                itemName: note.title,
                                 description: `Are you sure you want to delete notes PDF "${note.title}"?`,
                                 confirmText: "Yes, Delete Notes",
                                 isDanger: true,
@@ -2045,6 +2059,7 @@ function AdminPortalContent() {
                               onClick={() => {
                                 askConfirmation({
                                   title: "Delete Daily Practice Problem?",
+                                  itemName: `${dpp.dppNumber}: ${dpp.title}`,
                                   description: `Are you sure you want to delete DPP "${dpp.dppNumber}: ${dpp.title}"?`,
                                   confirmText: "Yes, Delete DPP",
                                   isDanger: true,
@@ -2210,6 +2225,7 @@ function AdminPortalContent() {
                               onClick={() => {
                                 askConfirmation({
                                   title: "Delete Mock Test?",
+                                  itemName: test.title,
                                   description: `Are you sure you want to delete test "${test.title}"?`,
                                   confirmText: "Yes, Delete Test",
                                   isDanger: true,
@@ -2317,6 +2333,7 @@ function AdminPortalContent() {
                         onClick={() => {
                           askConfirmation({
                             title: "Delete Library Resource?",
+                            itemName: book.title,
                             description: `Are you sure you want to remove "${book.title}" from the digital library?`,
                             confirmText: "Yes, Delete Resource",
                             isDanger: true,
@@ -2495,6 +2512,7 @@ function AdminPortalContent() {
                               onClick={() => {
                                 askConfirmation({
                                   title: item.isBlocked ? "Unblock Student Batch Access?" : "Block Student Batch Access?",
+                                  itemName: `${item.studentName} (${item.batchTitle})`,
                                   description: item.isBlocked
                                     ? `Restore full study access for ${item.studentName}?`
                                     : `Block ${item.studentName} from accessing live lectures and batch study materials due to pending fees?`,
@@ -2528,6 +2546,7 @@ function AdminPortalContent() {
                               onClick={() => {
                                 askConfirmation({
                                   title: "Confirm Fee Payment?",
+                                  itemName: `${item.studentName} (₹${item.amount})`,
                                   description: `Mark fee of ₹${item.amount} as FULLY PAID for ${item.studentName} (${item.orderId})?`,
                                   confirmText: "Yes, Mark as Paid",
                                   isDanger: false,
@@ -2565,6 +2584,7 @@ function AdminPortalContent() {
                             onClick={() => {
                               askConfirmation({
                                 title: "Delete Pay Later Record?",
+                                itemName: `${item.studentName} (${item.orderId})`,
                                 description: `Are you sure you want to permanently delete the pay later admission record for ${item.studentName} (${item.orderId})?`,
                                 confirmText: "Yes, Delete Record",
                                 isDanger: true,
@@ -2782,6 +2802,7 @@ function AdminPortalContent() {
                               onClick={() => {
                                 askConfirmation({
                                   title: "Delete Academic Batch?",
+                                  itemName: batch.title,
                                   description: `Are you sure you want to permanently delete "${batch.title}"? This batch will disappear from all student portals and all uploaded lectures/notes for it will be cleared.`,
                                   confirmText: "Yes, Delete Batch",
                                   isDanger: true,
@@ -2966,6 +2987,7 @@ function AdminPortalContent() {
                             onClick={() => {
                               askConfirmation({
                                 title: "Remove Student from Directory?",
+                                itemName: `${st.name} (${st.phone})`,
                                 description: `Are you sure you want to remove student "${st.name}" (${st.phone})?`,
                                 confirmText: "Yes, Remove Student",
                                 isDanger: true,
@@ -3053,6 +3075,7 @@ function AdminPortalContent() {
                         onClick={() => {
                           askConfirmation({
                             title: "Delete Announcement?",
+                            itemName: ann.title,
                             description: `Remove announcement "${ann.title}" from student dashboards?`,
                             confirmText: "Yes, Delete",
                             isDanger: true,
@@ -3217,6 +3240,7 @@ function AdminPortalContent() {
                             onClick={() => {
                               askConfirmation({
                                 title: "Delete Counseling Booking?",
+                                itemName: `${b.studentName} (${b.studentClass})`,
                                 description: `Remove booking ${b.id} for ${b.studentName} (${b.studentClass}, Parent: ${b.parentName})?`,
                                 confirmText: "Yes, Delete Booking",
                                 isDanger: true,
@@ -5527,8 +5551,18 @@ Ansh Tutor`;
 
       {/* 10. REUSABLE 2-STAGE CONFIRMATION MODAL WITH DELIBERATE SAFETY DELAY */}
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-gray-200 p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
+        <div
+          onClick={() => {
+            if (!confirmModal.isProcessing) {
+              setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+            }
+          }}
+          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-gray-200 p-6 sm:p-7 w-full max-w-lg shadow-2xl space-y-5 animate-in zoom-in-95 duration-150"
+          >
             {confirmModal.step === 1 ? (
               /* ============================================================ */
               /* WARNING 1 OF 2: Scope & Consequence Assessment              */
@@ -5551,6 +5585,15 @@ Ansh Tutor`;
                   </div>
                 </div>
 
+                {confirmModal.itemName && (
+                  <div className="px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between text-xs">
+                    <span className="text-gray-500 font-medium">Target:</span>
+                    <span className="font-mono font-bold text-gray-900 truncate max-w-[280px]">
+                      {confirmModal.itemName}
+                    </span>
+                  </div>
+                )}
+
                 <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 space-y-1.5 text-xs text-amber-900">
                   <div className="font-bold flex items-center gap-1.5 text-amber-950">
                     <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
@@ -5558,8 +5601,8 @@ Ansh Tutor`;
                   </div>
                   <ul className="list-disc pl-5 space-y-1 text-gray-700 text-[11px]">
                     <li>This deletion is permanent and cannot be undone via undo.</li>
-                    <li>Students will instantly lose access on website and mobile apps.</li>
-                    <li>Next step requires a deliberate 3-second security lock verification.</li>
+                    <li>Students will instantly lose access across portal and app.</li>
+                    <li>Proceeding requires a 3-second security lock verification.</li>
                   </ul>
                 </div>
 
@@ -5574,7 +5617,7 @@ Ansh Tutor`;
                   <button
                     type="button"
                     onClick={handleProceedToStep2}
-                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black transition-all shadow-md shadow-amber-600/20 flex items-center gap-1.5 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-md shadow-amber-600/20 flex items-center gap-1.5 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
                   >
                     <span>I Understand the Impact &rarr; Proceed to Warning 2</span>
                   </button>
@@ -5587,7 +5630,7 @@ Ansh Tutor`;
               <>
                 <div className="flex items-start gap-3.5">
                   <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 bg-red-50 text-red-600 border border-red-200 shadow-2xs">
-                    <Trash2 className="w-6 h-6 animate-bounce" />
+                    <Trash2 className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
                     <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-black uppercase tracking-wider border border-red-200">
@@ -5597,50 +5640,52 @@ Ansh Tutor`;
                       Final Security Verification
                     </h3>
                     <p className="text-xs text-gray-600 leading-relaxed">
-                      Confirming irreversible deletion. To guarantee no accidental 0.01ms instant clicks occur, a mandatory security countdown lock is enforced.
+                      Confirming irreversible deletion. Accidental double-click protection is enforced.
                     </p>
                   </div>
                 </div>
 
-                {/* Safety Delay Indicator */}
-                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center space-y-2">
-                  {confirmModal.isProcessing ? (
-                    <div className="flex flex-col items-center justify-center py-2 space-y-2">
-                      <div className="w-7 h-7 border-3 border-red-600 border-t-transparent rounded-full animate-spin" />
-                      <p className="text-xs font-black text-red-900">
-                        Purging records &amp; syncing database... Please wait.
-                      </p>
+                {confirmModal.itemName && (
+                  <div className="px-3.5 py-2 rounded-xl bg-red-50/50 border border-red-100 flex items-center justify-between text-xs">
+                    <span className="text-gray-500 font-medium">Deleting:</span>
+                    <span className="font-mono font-bold text-red-900 truncate max-w-[280px]">
+                      {confirmModal.itemName}
+                    </span>
+                  </div>
+                )}
+
+                {/* Safety Delay Indicator: No extra message box during processing! */}
+                {confirmModal.countdown > 0 && !confirmModal.isProcessing && (
+                  <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs text-amber-900 font-bold">
+                      <span className="flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-amber-700 animate-pulse" />
+                        <span>Security Lock: Unlocking in {confirmModal.countdown}s</span>
+                      </span>
+                      <span className="text-[10px] font-medium text-amber-700/80">Deliberate safety lock</span>
                     </div>
-                  ) : confirmModal.countdown > 0 ? (
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-bold text-red-800 flex items-center justify-center gap-1.5">
-                        <Lock className="w-4 h-4 text-red-600 animate-pulse" />
-                        <span>Security Lock Active: Please wait {confirmModal.countdown}s</span>
-                      </div>
-                      <div className="w-full bg-red-200/80 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-red-600 h-1.5 rounded-full transition-all duration-1000 ease-linear"
-                          style={{ width: `${((3 - confirmModal.countdown) / 3) * 100}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-gray-500">
-                        Accidental double-click protection active. Button will unlock shortly.
-                      </p>
+                    <div className="w-full bg-amber-200/70 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="bg-amber-600 h-1.5 rounded-full transition-all duration-1000 ease-linear"
+                        style={{ width: `${((3 - confirmModal.countdown) / 3) * 100}%` }}
+                      />
                     </div>
-                  ) : (
-                    <div className="text-xs font-bold text-emerald-800 flex items-center justify-center gap-1.5 py-1">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>Security Lock Disengaged: You may now permanently delete.</span>
-                    </div>
-                  )}
-                </div>
+                  </div>
+                )}
+
+                {confirmModal.countdown === 0 && !confirmModal.isProcessing && (
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 rounded-2xl px-3.5 py-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Security Lock Disengaged. Click below to permanently delete.</span>
+                  </div>
+                )}
 
                 <div className="pt-2 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     disabled={confirmModal.isProcessing}
                     onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false, step: 1 }))}
-                    className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Abort &amp; Keep Data
                   </button>
@@ -5648,21 +5693,27 @@ Ansh Tutor`;
                     type="button"
                     disabled={confirmModal.countdown > 0 || confirmModal.isProcessing}
                     onClick={handleFinalExecuteConfirm}
-                    className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-black transition-all shadow-md shadow-red-600/20 flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                    className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-2 ${
+                      confirmModal.isProcessing
+                        ? "bg-gray-400 text-white cursor-not-allowed shadow-none"
+                        : confirmModal.countdown > 0
+                        ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                        : "bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-600/20 active:scale-[0.98] cursor-pointer"
+                    }`}
                   >
                     {confirmModal.isProcessing ? (
                       <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Deleting Records...</span>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <span>Deleting...</span>
                       </>
                     ) : confirmModal.countdown > 0 ? (
                       <>
-                        <Lock className="w-3.5 h-3.5" />
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
                         <span>Locked ({confirmModal.countdown}s)</span>
                       </>
                     ) : (
                       <>
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{confirmModal.confirmText || "Yes, Delete Permanently"}</span>
                       </>
                     )}
