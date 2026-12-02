@@ -254,7 +254,7 @@ function SubjectDetailContent() {
                       <div key={idx} className="border border-[#E5E7EB] rounded-2xl p-5 sm:p-6 bg-white shadow-2xs hover:border-gray-300 transition-shadow">
                         <div className="flex items-start justify-between gap-4 mb-5">
                           <div className="flex items-center gap-4">
-                            <div className="w-[72px] h-[72px] sm:w-[80px] sm:h-[80px] rounded-xl bg-[#FCE7E4] relative overflow-hidden flex items-end justify-center shrink-0 shadow-2xs">
+                            <div className={`${lec.thumbnail ? "w-32 sm:w-40 aspect-video" : "w-[72px] h-[72px] sm:w-[80px] sm:h-[80px]"} rounded-xl bg-[#FCE7E4] relative overflow-hidden flex items-end justify-center shrink-0 shadow-2xs`}>
                               {lec.thumbnail ? (
                                 <img
                                   src={lec.thumbnail}
@@ -420,7 +420,7 @@ function SubjectDetailContent() {
                       <div key={idx} className="border border-[#E5E7EB] rounded-2xl p-5 sm:p-6 bg-white shadow-2xs hover:border-gray-300 transition-colors">
                         <div className="flex items-start gap-4 mb-4">
                           {note.thumbnail ? (
-                            <div className="w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden shrink-0 shadow-2xs border border-gray-200 bg-gray-100">
+                            <div className="w-32 sm:w-36 aspect-video rounded-xl overflow-hidden shrink-0 shadow-2xs border border-gray-200 bg-gray-100">
                               <img src={note.thumbnail} alt={note.title} className="w-full h-full object-cover" />
                             </div>
                           ) : (

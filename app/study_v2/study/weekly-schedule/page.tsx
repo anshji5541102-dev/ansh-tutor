@@ -300,7 +300,7 @@ function WeeklyScheduleContent() {
                     >
                       <div className="flex items-start gap-3.5 min-w-0">
                         {cls.thumbnail && (
-                          <div className="w-24 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100 hidden sm:block">
+                          <div className="w-32 aspect-video rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100 hidden sm:block">
                             <img src={cls.thumbnail} alt={cls.title} className="w-full h-full object-cover" />
                           </div>
                         )}

@@ -137,15 +137,29 @@ export default function LibraryPage() {
                   className="bg-white rounded-2xl border border-[#E5E7EB] p-4.5 sm:p-5 shadow-2xs hover:border-gray-300 transition-colors flex flex-col justify-between group"
                 >
                   
-                  {/* Top Row: Cover Booklet (Left) + Details & PDF tag (Right) */}
-                  <div className="flex items-start gap-4">
-                    
-                    {/* Cover Booklet or Uploaded Thumbnail */}
-                    {item.thumbnail ? (
-                      <div className="w-[84px] h-[106px] rounded-xl overflow-hidden shrink-0 shadow-md border border-gray-200 relative bg-gray-900">
+                  {/* Top Row: Cover Booklet or 16:9 Uploaded Thumbnail */}
+                  {item.thumbnail ? (
+                    <div className="space-y-3">
+                      <div className="w-full aspect-video rounded-xl overflow-hidden shadow-xs border border-gray-200 relative bg-gray-900">
                         <img src={item.thumbnail} alt={item.title} className="w-full h-full object-cover" />
                       </div>
-                    ) : (
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#5A4BDA] uppercase tracking-wide">{item.subject}</span>
+                          <span className="inline-block px-1.5 py-0.5 rounded-[3px] bg-red-600 text-white text-[9.5px] font-black uppercase tracking-wider leading-none">
+                            PDF
+                          </span>
+                        </div>
+                        <h4 className="text-[15px] font-bold text-[#1B212D] line-clamp-2 leading-snug tracking-tight mt-1">
+                          {item.title}
+                        </h4>
+                        <p className="text-xs text-gray-500 mt-1 font-medium">
+                          {item.questionsCount}+ Questions
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-4">
                       <div className={`w-[84px] h-[106px] rounded-xl bg-gradient-to-b ${item.coverBg} p-2 flex flex-col justify-between shrink-0 shadow-md text-white select-none`}>
                         <div className="flex items-center justify-between">
                           <div className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center p-0.5">
@@ -175,27 +189,26 @@ export default function LibraryPage() {
                           {item.questionsCount}+ MCQs
                         </div>
                       </div>
-                    )}
 
-                    {/* Right Details */}
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-[15px] font-bold text-[#1B212D] line-clamp-2 leading-snug tracking-tight">
-                        {item.title}
-                      </h4>
+                      {/* Right Details */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-[15px] font-bold text-[#1B212D] line-clamp-2 leading-snug tracking-tight">
+                          {item.title}
+                        </h4>
 
-                      <p className="text-xs text-gray-500 mt-1 font-medium">
-                        Question Bank
-                      </p>
+                        <p className="text-xs text-gray-500 mt-1 font-medium">
+                          Question Bank
+                        </p>
 
-                      {/* Red PDF Tag matching screenshot */}
-                      <div className="mt-2.5">
-                        <span className="inline-block px-1.5 py-0.5 rounded-[3px] bg-red-600 text-white text-[9.5px] font-black uppercase tracking-wider leading-none">
-                          PDF
-                        </span>
+                        {/* Red PDF Tag */}
+                        <div className="mt-2.5">
+                          <span className="inline-block px-1.5 py-0.5 rounded-[3px] bg-red-600 text-white text-[9.5px] font-black uppercase tracking-wider leading-none">
+                            PDF
+                          </span>
+                        </div>
                       </div>
                     </div>
-
-                  </div>
+                  )}
 
                   {/* Bottom Actions Row matching screenshot */}
                   <div className="flex items-center gap-2.5 pt-4 mt-4 border-t border-gray-100">

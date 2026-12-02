@@ -266,25 +266,25 @@ function ThumbnailUploadField({
       />
 
       {value ? (
-        <div className="relative rounded-xl overflow-hidden border border-gray-200 group bg-gray-100 flex items-center justify-center max-h-36">
-          <img src={value} alt="Preview" className="w-full h-full object-cover max-h-36" />
+        <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-gray-200 group bg-gray-100 flex items-center justify-center">
+          <img src={value} alt="Preview" className="w-full h-full object-cover" />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="absolute inset-0 bg-black/45 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 font-bold text-xs cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
-            <span>Change Image</span>
+            <span>Change Image (16:9)</span>
           </button>
         </div>
       ) : (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="border-2 border-dashed border-gray-300 hover:border-[#5A4BDA] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1 cursor-pointer bg-gray-50/60 hover:bg-indigo-50/30 transition-all text-center"
+          className="border-2 border-dashed border-gray-300 hover:border-[#5A4BDA] rounded-xl p-4 flex flex-col items-center justify-center gap-1 cursor-pointer bg-gray-50/60 hover:bg-indigo-50/30 transition-all text-center aspect-video max-h-40 w-full"
         >
           <UploadCloud className="w-5 h-5 text-[#5A4BDA]" />
-          <span className="font-bold text-xs text-gray-700">Click to upload thumbnail</span>
-          <span className="text-[10px] text-gray-400">PNG, JPG, WebP ({aspectRatio})</span>
+          <span className="font-bold text-xs text-gray-700">Click to upload 16:9 thumbnail</span>
+          <span className="text-[10px] text-gray-400">PNG, JPG, WebP (16:9 Aspect Ratio)</span>
         </div>
       )}
     </div>
@@ -1910,7 +1910,7 @@ function AdminPortalContent() {
                       >
                         <div className="flex items-start gap-3.5 min-w-0">
                           {lec.thumbnail && (
-                            <div className="w-24 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                            <div className="w-32 aspect-video rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
                               <img src={lec.thumbnail} alt={lec.title} className="w-full h-full object-cover" />
                             </div>
                           )}
@@ -2000,7 +2000,7 @@ function AdminPortalContent() {
                       >
                         <div className="flex items-start gap-3.5 min-w-0">
                           {note.thumbnail && (
-                            <div className="w-20 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                            <div className="w-32 aspect-video rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
                               <img src={note.thumbnail} alt={note.title} className="w-full h-full object-cover" />
                             </div>
                           )}
@@ -2398,9 +2398,9 @@ function AdminPortalContent() {
                     className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col justify-between"
                   >
                     <div>
-                      {/* Book Cover Banner */}
+                      {/* Book Cover Banner (16:9) */}
                       {book.thumbnail ? (
-                        <div className="w-full h-32 rounded-xl overflow-hidden border border-gray-100 mb-3 shadow-2xs relative bg-gray-900">
+                        <div className="w-full aspect-video rounded-xl overflow-hidden border border-gray-100 mb-3 shadow-2xs relative bg-gray-900">
                           <img src={book.thumbnail} alt={book.title} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-3 flex flex-col justify-between text-white">
                             <span className="text-[10px] font-extrabold uppercase tracking-wider">{book.category}</span>
@@ -2408,7 +2408,7 @@ function AdminPortalContent() {
                           </div>
                         </div>
                       ) : (
-                        <div className={`w-full h-32 rounded-xl bg-gradient-to-br ${book.coverBg} p-3 text-white flex flex-col justify-between mb-3 shadow-2xs`}>
+                        <div className={`w-full aspect-video rounded-xl bg-gradient-to-br ${book.coverBg} p-3 text-white flex flex-col justify-between mb-3 shadow-2xs`}>
                           <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                             {book.category}
                           </div>
@@ -2836,7 +2836,7 @@ function AdminPortalContent() {
                             </div>
 
                             {/* Banner Display with Custom Upload Graphic */}
-                            <div className="w-full h-32 rounded-xl relative overflow-hidden flex flex-col justify-between p-3 select-none mb-3 shadow-2xs bg-gray-900 border border-gray-100 group">
+                            <div className="w-full aspect-video rounded-xl relative overflow-hidden flex flex-col justify-between p-3 select-none mb-3 shadow-2xs bg-gray-900 border border-gray-100 group">
                               {batch.bannerImg ? (
                                 <Image
                                   src={batch.bannerImg}
@@ -2984,7 +2984,7 @@ function AdminPortalContent() {
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
                       {cls.thumbnail && (
-                        <div className="w-24 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                        <div className="w-32 aspect-video rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
                           <img src={cls.thumbnail} alt={cls.title} className="w-full h-full object-cover" />
                         </div>
                       )}
@@ -3926,10 +3926,10 @@ function AdminPortalContent() {
               </div>
 
               <ThumbnailUploadField
-                label="Library Book Cover Thumbnail (Optional)"
+                label="Library PDF Thumbnail (Optional)"
                 value={newLibThumbnail}
                 onChange={setNewLibThumbnail}
-                aspectRatio="3:4"
+                aspectRatio="16:9"
               />
 
               <div className="pt-2 flex items-center justify-end gap-2">
@@ -3990,7 +3990,7 @@ function AdminPortalContent() {
               </div>
 
               {/* Banner Card Graphic with Custom Upload Preview */}
-              <div className="w-full h-32 rounded-xl relative overflow-hidden shadow-md flex flex-col justify-between p-3.5 text-white bg-gray-900 border border-gray-200 group">
+              <div className="w-full aspect-video rounded-xl relative overflow-hidden shadow-md flex flex-col justify-between p-3.5 text-white bg-gray-900 border border-gray-200 group">
                 {newBatchBannerImg ? (
                   <Image
                     src={newBatchBannerImg}

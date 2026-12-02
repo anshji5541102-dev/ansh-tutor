@@ -343,7 +343,7 @@ export default function StudyHomePage() {
                     >
                       <div className="flex items-center gap-3.5">
                         {cls.thumbnail && (
-                          <div className="w-16 h-12 rounded-xl overflow-hidden border border-gray-200 shrink-0">
+                          <div className="w-28 aspect-video rounded-xl overflow-hidden border border-gray-200 shrink-0">
                             <img src={cls.thumbnail} alt={cls.title} className="w-full h-full object-cover" />
                           </div>
                         )}

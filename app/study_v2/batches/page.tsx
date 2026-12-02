@@ -113,8 +113,8 @@ export default function StudyBatchesPage() {
                   key={batchItem.id}
                   className="bg-white rounded-[14px] border border-[#E5E7EB] shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:border-gray-300 transition-colors overflow-hidden flex flex-col justify-between group"
                 >
-                  {/* 1. Top Banner Graphic */}
-                  <div className="relative w-full aspect-[2.08/1] bg-gray-50 overflow-hidden rounded-t-[13px]">
+                  {/* 1. Top Banner Graphic (16:9) */}
+                  <div className="relative w-full aspect-video bg-gray-50 overflow-hidden rounded-t-[13px]">
                     <Image
                       src={batchItem.bannerImg || '/batches/banner_umang_term2.png'}
                       alt={batchItem.title}
