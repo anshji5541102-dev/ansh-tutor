@@ -132,7 +132,6 @@ interface DppRecord {
   positiveMarks?: number;
   negativeMarks?: number;
   questions?: QuestionItem[];
-  thumbnail?: string;
 }
 
 // TEST SERIES & CBT
@@ -149,8 +148,9 @@ interface TestSeriesRecord {
   positiveMarks?: number;
   negativeMarks?: number;
   batchId?: string;
+  syllabus?: string;
+  examMode?: "Online CBT" | "Offline Centre";
   questions?: QuestionItem[];
-  thumbnail?: string;
 }
 
 // DIGITAL LIBRARY
@@ -594,7 +594,8 @@ function AdminPortalContent() {
   const [wizDuration, setWizDuration] = useState<number>(20);
   const [wizPositiveMarks, setWizPositiveMarks] = useState<number>(4);
   const [wizNegativeMarks, setWizNegativeMarks] = useState<number>(1);
-  const [wizThumbnail, setWizThumbnail] = useState<string>("");
+  const [wizExamMode, setWizExamMode] = useState<"Online CBT" | "Offline Centre">("Online CBT");
+  const [wizSyllabus, setWizSyllabus] = useState<string>("");
   const [wizScheduledDate, setWizScheduledDate] = useState<string>("");
   const [todayLabel, setTodayLabel] = useState<string>("Today");
   const [tomorrowLabel, setTomorrowLabel] = useState<string>("Tomorrow");
@@ -624,7 +625,8 @@ function AdminPortalContent() {
     setWizDuration(20);
     setWizPositiveMarks(4);
     setWizNegativeMarks(1);
-    setWizThumbnail("");
+    setWizExamMode("Online CBT");
+    setWizSyllabus("");
 
     // Start with empty questions list - no demo content!
     setWizQuestions([]);
@@ -645,7 +647,8 @@ function AdminPortalContent() {
     setWizDuration(180);
     setWizPositiveMarks(4);
     setWizNegativeMarks(1);
-    setWizThumbnail("");
+    setWizExamMode("Online CBT");
+    setWizSyllabus("");
 
     // Start with empty questions list - no demo content!
     setWizQuestions([]);
@@ -769,9 +772,8 @@ function AdminPortalContent() {
         totalMarks: totalMarks,
         dppFile: `${(wizCode || "DPP").replace(/\s+/g, "_")}_Questions.pdf`,
         solutionFile: `${(wizCode || "DPP").replace(/\s+/g, "_")}_Solutions.pdf`,
-        date: "Today",
+        date: wizScheduledDate || "Today",
         questions: wizQuestions,
-        thumbnail: wizThumbnail || undefined,
       };
 
       setDppsList((prev) => [newDpp, ...prev]);
@@ -791,8 +793,9 @@ function AdminPortalContent() {
         status: "Published",
         scheduledDate: wizScheduledDate || formatDateLong(new Date()),
         batchId: selectedBatchId || batchesList[0]?.id || "batch-class-8",
+        syllabus: wizSyllabus.trim() || wizChapter.trim() || undefined,
+        examMode: wizExamMode,
         questions: wizQuestions,
-        thumbnail: wizThumbnail || undefined,
       };
 
       setTestSeriesList((prev) => [newTest, ...prev]);
@@ -839,14 +842,12 @@ function AdminPortalContent() {
   const [newDppNumber, setNewDppNumber] = useState("");
   const [newDppQuestions, setNewDppQuestions] = useState("");
   const [newDppMarks, setNewDppMarks] = useState("");
-  const [newDppThumbnail, setNewDppThumbnail] = useState("");
 
   const [newTestTitle, setNewTestTitle] = useState("");
   const [newTestType, setNewTestType] = useState<"FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ">("FULL_MOCK");
   const [newTestDuration, setNewTestDuration] = useState("180");
   const [newTestMarks, setNewTestMarks] = useState("100");
   const [newTestQuestions, setNewTestQuestions] = useState("25");
-  const [newTestThumbnail, setNewTestThumbnail] = useState("");
 
   const [newLibTitle, setNewLibTitle] = useState("");
   const [newLibCategory, setNewLibCategory] = useState<"Question Bank" | "Formula Sheet" | "NCERT Exemplar" | "PYQs">("Question Bank");
@@ -1311,7 +1312,6 @@ function AdminPortalContent() {
       solutionFile: `${(newDppNumber || "DPP").replace(/\s+/g, "_")}_Solutions.pdf`,
       date: "Today",
       questions: [],
-      thumbnail: newDppThumbnail || undefined,
     };
 
     setDppsList((prev) => [newDpp, ...prev]);
@@ -1320,7 +1320,6 @@ function AdminPortalContent() {
     setNewDppNumber("");
     setNewDppQuestions("");
     setNewDppMarks("");
-    setNewDppThumbnail("");
     setUploadDppModalOpen(false);
     showToast(`DPP "${newDpp.dppNumber}" created! Click "Manage Questions" to add questions.`);
   };
@@ -1345,13 +1344,12 @@ function AdminPortalContent() {
       totalMarks: 0,
       status: "Published",
       scheduledDate: "Active Now",
+      examMode: "Online CBT",
       questions: [],
-      thumbnail: newTestThumbnail || undefined,
     };
 
     setTestSeriesList((prev) => [newTest, ...prev]);
     setNewTestTitle("");
-    setNewTestThumbnail("");
     setCreateTestModalOpen(false);
     showToast(`Test "${newTest.title}" published! Click "Manage Questions" to add questions.`);
   };
@@ -2092,13 +2090,7 @@ function AdminPortalContent() {
                           key={dpp.id}
                           className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-indigo-300 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group"
                         >
-                          <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                            {dpp.thumbnail && (
-                              <div className="w-20 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
-                                <img src={dpp.thumbnail} alt={dpp.title} className="w-full h-full object-cover" />
-                              </div>
-                            )}
-                            <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="px-2.5 py-0.5 rounded-md bg-[#5A4BDA]/10 text-[#5A4BDA] text-[11px] font-black tracking-wide uppercase">
                                 {dpp.dppNumber}
@@ -2131,7 +2123,6 @@ function AdminPortalContent() {
                                 Interactive CBT Active
                               </span>
                             </div>
-                          </div>
                           </div>
 
                           {/* Action Buttons: Manage Questions, Scheme, Preview, Delete */}
@@ -2244,11 +2235,6 @@ function AdminPortalContent() {
                         className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-indigo-300 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex flex-col justify-between space-y-4 group"
                       >
                         <div>
-                          {test.thumbnail && (
-                            <div className="w-full h-28 rounded-xl overflow-hidden border border-gray-100 mb-3 bg-gray-100">
-                              <img src={test.thumbnail} alt={test.title} className="w-full h-full object-cover" />
-                            </div>
-                          )}
                           <div className="flex items-center justify-between mb-2">
                             <span className={`px-2.5 py-0.5 rounded-[6px] text-[10px] font-black uppercase tracking-wider ${
                               test.type === "FULL_MOCK"
@@ -2266,18 +2252,23 @@ function AdminPortalContent() {
                           <h3 className="text-base font-bold text-[#1B212D] group-hover:text-[#5A4BDA] transition-colors leading-snug">
                             {test.title}
                           </h3>
+                          {test.syllabus && (
+                            <p className="text-[11px] text-gray-500 mt-1 line-clamp-1">
+                              {test.syllabus}
+                            </p>
+                          )}
 
                           <div className="mt-3 text-xs text-gray-600 space-y-1.5 bg-gray-50/70 p-3 rounded-xl border border-gray-100">
                             <div className="flex items-center justify-between">
-                              <span className="text-gray-500">Subject:</span>
-                              <strong className="text-gray-900">{test.subject}</strong>
+                              <span className="text-gray-500">Subject &amp; Mode:</span>
+                              <strong className="text-gray-900">{test.subject} • {test.examMode || "Online CBT"}</strong>
                             </div>
                             <div className="flex items-center justify-between">
-                              <span className="text-gray-500">Duration &amp; Qs:</span>
-                              <strong className="text-gray-900">{test.durationMins} Mins • {qCount} Questions</strong>
+                              <span className="text-gray-500">Schedule &amp; Time:</span>
+                              <strong className="text-gray-900">{test.scheduledDate} • {test.durationMins} Mins</strong>
                             </div>
                             <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
-                              <span className="text-gray-500">Marking Scheme:</span>
+                              <span className="text-gray-500">Marking ({qCount} Qs):</span>
                               <span className="font-black text-[#5A4BDA] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
                                 +{posMarks} / -{negMarks} ({totalMarks} Marks)
                               </span>
@@ -3694,12 +3685,6 @@ function AdminPortalContent() {
                 />
               </div>
 
-              <ThumbnailUploadField
-                label="DPP Cover Thumbnail (Optional)"
-                value={newDppThumbnail}
-                onChange={setNewDppThumbnail}
-              />
-
               {/* Marking Scheme Setup */}
               <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
                 <div className="font-bold text-gray-900 text-xs flex items-center justify-between">
@@ -3810,12 +3795,6 @@ function AdminPortalContent() {
                   className="w-full px-3.5 py-2 border rounded-xl bg-gray-50 text-gray-700"
                 />
               </div>
-
-              <ThumbnailUploadField
-                label="Test Series Cover Thumbnail (Optional)"
-                value={newTestThumbnail}
-                onChange={setNewTestThumbnail}
-              />
 
               {/* Marking Scheme Setup */}
               <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
@@ -5464,11 +5443,29 @@ Ansh Tutor`;
                       ]}
                     />
 
-                    <ThumbnailUploadField
-                      label="Cover Thumbnail (Optional)"
-                      value={wizThumbnail}
-                      onChange={setWizThumbnail}
-                    />
+                    <div className="space-y-3">
+                      <div>
+                        <label className="font-bold text-gray-800 block mb-1 text-xs">Delivery Mode</label>
+                        <select
+                          value={wizExamMode}
+                          onChange={(e) => setWizExamMode(e.target.value as "Online CBT" | "Offline Centre")}
+                          className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl bg-white text-xs font-semibold text-gray-800"
+                        >
+                          <option value="Online CBT">Online CBT Exam</option>
+                          <option value="Offline Centre">Offline Centre Exam</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="font-bold text-gray-800 block mb-1 text-xs">Syllabus / Pattern Summary (Optional)</label>
+                        <input
+                          type="text"
+                          value={wizSyllabus}
+                          onChange={(e) => setWizSyllabus(e.target.value)}
+                          placeholder="e.g. Complete Chapter • NCERT & Olympiad Drill"
+                          className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl bg-white text-xs"
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <div className="pt-3 flex justify-end">

@@ -33,6 +33,21 @@ export default function TestSeriesPage() {
     }
   }, [])
 
+  const filteredTests = testsList.filter((t) => {
+    const matchesSearch =
+      searchQuery.trim().length < 3 ||
+      (t.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.subject || '').toLowerCase().includes(searchQuery.toLowerCase())
+    const matchesType =
+      selectedType === 'All' ||
+      (selectedType === 'Full Syllabus' && t.type === 'FULL_MOCK') ||
+      (selectedType === 'Chapter Test' && t.type === 'CHAPTER_TEST') ||
+      (selectedType === 'Mock Test' && (t.type === 'FULL_MOCK' || t.type === 'DPP_QUIZ'))
+    const matchesMode =
+      selectedMode === 'All' || !t.examMode || t.examMode === selectedMode
+    return matchesSearch && matchesType && matchesMode
+  })
+
   return (
     <div className="h-screen bg-white flex flex-col overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
       {/* 1. TOP HEADER */}
@@ -98,7 +113,7 @@ export default function TestSeriesPage() {
             <div className="mt-8 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               
               <h3 className="text-[20px] sm:text-[22px] font-bold text-[#1B212D] tracking-tight">
-                Recommended ({testsList.length})
+                Recommended ({filteredTests.length})
               </h3>
 
               {/* Filter Pills */}
@@ -183,9 +198,9 @@ export default function TestSeriesPage() {
             </div>
 
             {/* Test Cards List (Populated via Admin Portal) */}
-            {testsList.length > 0 ? (
+            {filteredTests.length > 0 ? (
               <div className="mt-6">
-                <TestCarousel tests={testsList} />
+                <TestCarousel tests={filteredTests} />
               </div>
             ) : (
               <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center max-w-lg mx-auto shadow-xs my-8 space-y-4">
