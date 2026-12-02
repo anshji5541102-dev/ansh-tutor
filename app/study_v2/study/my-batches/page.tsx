@@ -46,7 +46,7 @@ function MyBatchesContent() {
             bannerLabel: p.bannerLabel || `${p.title.toUpperCase()}\nENROLLED`,
             avatarSrc: p.avatarSrc || "/batches/user_avatar.png",
             facultyName: p.avatarAlt || "Faculty",
-            language: "Hinglish",
+            language: "English",
             startDate: p.orderDate || "Ongoing",
             endDate: p.validTill || "Jun 30, 2030",
             whatsAppMsg: `Hello Ansh Tutor, I have a question about ${p.title}.`,
@@ -197,7 +197,7 @@ function MyBatchesContent() {
                         </div>
                       )}
 
-                      {/* Hinglish Badge at bottom-left */}
+                      {/* Language Badge at bottom-left */}
                       <div className="absolute bottom-2.5 left-2.5 z-20">
                         <span className="px-2 py-0.5 rounded-[4px] bg-white/90 backdrop-blur-xs text-[10px] font-bold text-gray-700 shadow-2xs">
                           {batch.language}

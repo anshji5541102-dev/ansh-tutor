@@ -85,17 +85,6 @@ export default function AllClassesPage() {
               dppCount: 0,
               chapters: ['History', 'Geography', 'Civics & Political Science'],
             },
-            {
-              id: 'hindi',
-              code: 'Hi',
-              name: 'Hindi',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 12,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['गद्य एवं पद्य खंड', 'व्याकरण एवं लेखन'],
-            },
           ])
         } else {
           setSubjects([])

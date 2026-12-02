@@ -25,6 +25,7 @@ interface QuestionBankItem {
   tagColor: string
   fileName: string
   topics: string[]
+  thumbnail?: string
 }
 
 export default function LibraryPage() {
@@ -48,6 +49,7 @@ export default function LibraryPage() {
             tagColor: 'text-[#6366F1]',
             fileName: item.fileName || `${item.title.replace(/\s+/g, '_')}.pdf`,
             topics: item.topics || ['Chapter Notes', 'Exemplar Problems', 'Formula Sheet'],
+            thumbnail: item.thumbnail || '',
           }))
           setQuestionBanks(mapped)
           return
@@ -138,36 +140,42 @@ export default function LibraryPage() {
                   {/* Top Row: Cover Booklet (Left) + Details & PDF tag (Right) */}
                   <div className="flex items-start gap-4">
                     
-                    {/* Cover Booklet matching screenshot style */}
-                    <div className={`w-[84px] h-[106px] rounded-xl bg-gradient-to-b ${item.coverBg} p-2 flex flex-col justify-between shrink-0 shadow-md text-white select-none`}>
-                      <div className="flex items-center justify-between">
-                        <div className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center p-0.5">
-                          <Image
-                            src="/owl-logo.png"
-                            alt="Logo"
-                            width={12}
-                            height={12}
-                            className="object-contain"
-                          />
+                    {/* Cover Booklet or Uploaded Thumbnail */}
+                    {item.thumbnail ? (
+                      <div className="w-[84px] h-[106px] rounded-xl overflow-hidden shrink-0 shadow-md border border-gray-200 relative bg-gray-900">
+                        <img src={item.thumbnail} alt={item.title} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className={`w-[84px] h-[106px] rounded-xl bg-gradient-to-b ${item.coverBg} p-2 flex flex-col justify-between shrink-0 shadow-md text-white select-none`}>
+                        <div className="flex items-center justify-between">
+                          <div className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center p-0.5">
+                            <Image
+                              src="/owl-logo.png"
+                              alt="Logo"
+                              width={12}
+                              height={12}
+                              className="object-contain"
+                            />
+                          </div>
+                          <span className="text-[8px] font-bold tracking-widest uppercase opacity-80">
+                            ANSH
+                          </span>
                         </div>
-                        <span className="text-[8px] font-bold tracking-widest uppercase opacity-80">
-                          ANSH
-                        </span>
-                      </div>
 
-                      <div className="text-center py-1">
-                        <span className="text-[10px] font-extrabold uppercase leading-tight block text-amber-300">
-                          {item.subject}
-                        </span>
-                        <span className="text-[7.5px] font-semibold text-gray-200 tracking-wider block mt-0.5">
-                          Q-BANK
-                        </span>
-                      </div>
+                        <div className="text-center py-1">
+                          <span className="text-[10px] font-extrabold uppercase leading-tight block text-amber-300">
+                            {item.subject}
+                          </span>
+                          <span className="text-[7.5px] font-semibold text-gray-200 tracking-wider block mt-0.5">
+                            Q-BANK
+                          </span>
+                        </div>
 
-                      <div className="text-[8px] text-center bg-white/15 rounded py-0.5 font-bold">
-                        {item.questionsCount}+ MCQs
+                        <div className="text-[8px] text-center bg-white/15 rounded py-0.5 font-bold">
+                          {item.questionsCount}+ MCQs
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Right Details */}
                     <div className="flex-1 min-w-0">

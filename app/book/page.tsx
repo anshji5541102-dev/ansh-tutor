@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import DateGridPicker, { formatDateLong } from '@/components/ui/DateGridPicker'
 import {
   Calendar,
   Clock,
@@ -36,11 +37,11 @@ export default function BookSessionPage() {
   const [submittedBooking, setSubmittedBooking] = useState<any | null>(null)
 
   React.useEffect(() => {
-    const today = new Date().toISOString().split('T')[0]
-    setMinDate(today)
+    const today = new Date()
+    setMinDate(formatDateLong(today))
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
-    setBookingDate(tomorrow.toISOString().split('T')[0])
+    setBookingDate(formatDateLong(tomorrow))
   }, [])
 
   const classesList = [
@@ -404,16 +405,15 @@ export default function BookSessionPage() {
                 4. Preferred Date &amp; Time Slot
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Select Date</label>
-                  <input
-                    type="date"
-                    required
+                  <DateGridPicker
+                    label="Select Preferred Date *"
                     value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
-                    min={minDate || undefined}
-                    className="w-full h-11 px-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 outline-none focus:bg-white focus:border-[#5a4bda] transition-all"
+                    onChange={setBookingDate}
+                    disablePast={true}
+                    defaultOpen={true}
+                    compact={true}
                   />
                 </div>
 

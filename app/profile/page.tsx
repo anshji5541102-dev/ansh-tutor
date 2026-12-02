@@ -109,21 +109,34 @@ function ProfileContent() {
     }, 4000);
   };
 
-  const purchases = [
-    {
-      id: "INV-2026-84920",
-      batchName: "Ansh Foundation Master Batch 2027 (Class 8)",
-      category: "Foundation & Olympiads",
-      purchasedDate: "5th Oct'26",
-      validTill: "31st Mar'27",
-      amountPaid: "₹1,499",
-      originalPrice: "₹3,000",
-      discount: "50% OFF (Gyan Utsav Offer)",
-      status: "Active",
-      paymentMode: "Online (UPI / Razorpay)",
-      branch: "Rajajipuram Campus, Lucknow",
-    },
-  ];
+  const [purchases, setPurchases] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = JSON.parse(localStorage.getItem("ansh_purchases") || "[]");
+        if (Array.isArray(stored)) {
+          setPurchases(
+            stored.map((p: any) => ({
+              id: p.orderId || p.id,
+              batchName: p.title || "Enrolled Batch",
+              category: p.tag || "Academic Program",
+              purchasedDate: p.orderDate || "Active",
+              validTill: p.validTill || "Active Session",
+              amountPaid: p.totalAmount || `₹${p.price || 0}`,
+              originalPrice: p.originalPrice ? `₹${p.originalPrice}` : "",
+              discount: p.discount || "",
+              status: p.isBlocked ? "Blocked" : "Active",
+              paymentMode: p.paymentMode || "Online / Verified",
+              branch: "Rajajipuram Campus, Lucknow",
+            }))
+          );
+        }
+      } catch {
+        setPurchases([]);
+      }
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
@@ -470,9 +483,16 @@ function ProfileContent() {
                     </p>
                   </div>
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-purple-50 text-[#5A4BDA] border border-purple-100">
-                    1 Active Purchase
+                    {purchases.length} Active {purchases.length === 1 ? "Purchase" : "Purchases"}
                   </span>
                 </div>
+
+                {purchases.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center space-y-2 text-xs text-gray-500">
+                    <div className="font-bold text-sm text-gray-800">No Enrolled Batches Yet</div>
+                    <p>When you enroll in a batch, your invoice and validity details will appear here.</p>
+                  </div>
+                ) : null}
 
                 {purchases.map((item) => (
                   <div

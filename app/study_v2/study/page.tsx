@@ -34,6 +34,7 @@ export default function StudyHomePage() {
   const [drawerSearch, setDrawerSearch] = useState('')
   const [starredBatches, setStarredBatches] = useState<string[]>([])
   const [activeModal, setActiveModal] = useState<string | null>(null)
+  const [enrolledLiveClasses, setEnrolledLiveClasses] = useState<any[]>([])
 
   const userName = profile?.name || user?.displayName || 'Student'
 
@@ -41,15 +42,37 @@ export default function StudyHomePage() {
     if (typeof window !== "undefined") {
       try {
         const stored = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
+        const rawLive = JSON.parse(localStorage.getItem("ansh_admin_live") || "[]")
+        const payLaterQueue = JSON.parse(localStorage.getItem("ansh_pay_later_queue") || "[]")
+        const blockedSet = new Set<string>(
+          Array.isArray(payLaterQueue)
+            ? payLaterQueue.filter((q: any) => q.isBlocked).map((q: any) => q.batchTitle?.toLowerCase())
+            : []
+        )
+
         if (Array.isArray(stored) && stored.length > 0) {
           const list = stored.map((p: any) => ({ id: p.id, title: p.title }))
           setUserBatches(list)
           setSelectedBatch(list[0].title)
           setTempSelectedBatch(list[0].title)
+
+          if (Array.isArray(rawLive)) {
+            const matchingLive = rawLive.filter((cls: any) =>
+              stored.some((p: any) => {
+                const idMatch = cls.batchId && p.id === cls.batchId
+                const titleMatch =
+                  cls.batch && p.title && p.title.toLowerCase().trim() === cls.batch.toLowerCase().trim()
+                const isBlocked = p.title && blockedSet.has(p.title.toLowerCase())
+                return (idMatch || titleMatch) && !isBlocked
+              })
+            )
+            setEnrolledLiveClasses(matchingLive)
+          }
           return
         }
       } catch {}
       setUserBatches([])
+      setEnrolledLiveClasses([])
       setSelectedBatch('No Enrolled Batches')
       setTempSelectedBatch('No Enrolled Batches')
     }
@@ -304,20 +327,67 @@ export default function StudyHomePage() {
             </div>
 
             {/* ======================================================== */}
-            {/* 3. SECTION: "Upcoming Events (0)"                        */}
+            {/* 3. SECTION: "Upcoming Events" (Enrolled Batches Only)     */}
             {/* ======================================================== */}
             <div>
               <h3 className="text-[21px] sm:text-[23px] font-bold text-[#1B212D] tracking-tight mb-4">
-                Upcoming Events (0)
+                Upcoming Events ({enrolledLiveClasses.length})
               </h3>
 
-              {/* Empty state banner */}
-              <div className="bg-[#F8F9FA] border border-[#E5E7EB] rounded-[18px] px-7 py-5 flex items-center gap-4 h-[84px]">
-                <Calendar className="w-6 h-6 text-gray-500 shrink-0" />
-                <span className="text-[15px] font-medium text-gray-700">
-                  Today&apos;s live events have ended
-                </span>
-              </div>
+              {enrolledLiveClasses.length > 0 ? (
+                <div className="space-y-3">
+                  {enrolledLiveClasses.slice(0, 3).map((cls) => (
+                    <div
+                      key={cls.id}
+                      className="bg-white border border-[#E5E7EB] rounded-[18px] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+                    >
+                      <div className="flex items-center gap-3.5">
+                        {cls.thumbnail && (
+                          <div className="w-16 h-12 rounded-xl overflow-hidden border border-gray-200 shrink-0">
+                            <img src={cls.thumbnail} alt={cls.title} className="w-full h-full object-cover" />
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex items-center gap-2 mb-0.5">
+                            {cls.isLive && (
+                              <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[10px] font-bold border border-red-200 animate-pulse">
+                                LIVE NOW
+                              </span>
+                            )}
+                            <span className="text-[11px] font-bold text-[#5A4BDA]">{cls.subject}</span>
+                            <span className="text-[11px] text-gray-400">• {cls.batch}</span>
+                          </div>
+                          <div className="text-[15px] font-bold text-[#1B212D]">{cls.title}</div>
+                          <div className="text-xs text-gray-500">
+                            {cls.faculty} • {cls.date} ({cls.time})
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() =>
+                          router.push(
+                            `/study_v2/live?id=${encodeURIComponent(cls.id)}&title=${encodeURIComponent(
+                              cls.title
+                            )}&subject=${encodeURIComponent(cls.subject)}&faculty=${encodeURIComponent(
+                              cls.faculty
+                            )}&batchId=${encodeURIComponent(cls.batchId || "")}&batch=${encodeURIComponent(cls.batch)}`
+                          )
+                        }
+                        className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer shrink-0"
+                      >
+                        Join Live Class
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-[#F8F9FA] border border-[#E5E7EB] rounded-[18px] px-7 py-5 flex items-center gap-4 h-[84px]">
+                  <Calendar className="w-6 h-6 text-gray-500 shrink-0" />
+                  <span className="text-[15px] font-medium text-gray-700">
+                    No live events scheduled for your enrolled batches right now
+                  </span>
+                </div>
+              )}
 
               {/* View Weekly Schedule button (Routes to /study_v2/study/weekly-schedule) */}
               <div className="flex justify-center mt-7 mb-4">

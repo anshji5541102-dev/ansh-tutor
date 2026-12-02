@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import StudyHeader from '@/components/study/StudyHeader'
 import StudySidebar from '@/components/study/StudySidebar'
-import { isBatchValid, defaultAcademicBatches } from '@/lib/batchValidity'
+import { isBatchValid } from '@/lib/batchValidity'
 import {
   Search,
   ChevronRight,
@@ -34,14 +34,9 @@ export default function StudyBatchesPage() {
     if (typeof window !== "undefined") {
       try {
         const stored = JSON.parse(localStorage.getItem("ansh_admin_batches") || "[]")
-        if (Array.isArray(stored) && stored.length > 0) {
-          setBatchesList(stored)
-        } else {
-          setBatchesList(defaultAcademicBatches)
-          localStorage.setItem("ansh_admin_batches", JSON.stringify(defaultAcademicBatches))
-        }
+        setBatchesList(Array.isArray(stored) ? stored : [])
       } catch {
-        setBatchesList(defaultAcademicBatches)
+        setBatchesList([])
       }
     }
   }, [])
@@ -138,7 +133,7 @@ export default function StudyBatchesPage() {
                           {batchItem.tag || batchItem.grade || 'Academic'}
                         </span>
                         <span className="px-2 py-[2.5px] rounded-[3px] text-[10px] font-semibold text-[#4B5565] border border-[#CFD4DC] uppercase tracking-wide bg-white leading-none">
-                          {batchItem.language || 'HINGLISH'}
+                          {batchItem.language || 'ENGLISH'}
                         </span>
                       </div>
 

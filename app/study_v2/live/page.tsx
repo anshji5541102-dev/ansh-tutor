@@ -26,6 +26,8 @@ import {
   HelpCircle,
   Radio,
   Clock,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -52,6 +54,76 @@ function LiveClassContent() {
     "Live Interactive Session";
   const facultyName = searchParams.get("faculty") || "Faculty";
   const subjectName = searchParams.get("subject") || "Live Class";
+  const batchIdParam = searchParams.get("batchId") || "";
+  const batchTitleParam = searchParams.get("batch") || "";
+  const liveIdParam = searchParams.get("id") || "";
+
+  const [accessChecking, setAccessChecking] = useState(true);
+  const [hasBatchAccess, setHasBatchAccess] = useState(false);
+  const [requiredBatchName, setRequiredBatchName] = useState(batchTitleParam);
+  const [liveThumbnail, setLiveThumbnail] = useState<string>("");
+
+  // Strict Batch Access Enforcement: Premium live classes can ONLY be watched by students enrolled in that specific batch
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const purchases = JSON.parse(localStorage.getItem("ansh_purchases") || "[]");
+      const payLaterQueue = JSON.parse(localStorage.getItem("ansh_pay_later_queue") || "[]");
+      const adminLive = JSON.parse(localStorage.getItem("ansh_admin_live") || "[]");
+
+      // Match live record to inspect required batch & thumbnail if stored
+      let matchedLive: any = null;
+      if (Array.isArray(adminLive)) {
+        matchedLive = adminLive.find(
+          (l: any) =>
+            (liveIdParam && l.id === liveIdParam) ||
+            (l.title === lectureTitle && (!batchTitleParam || l.batch === batchTitleParam))
+        );
+      }
+
+      const targetBatchId = batchIdParam || matchedLive?.batchId || "";
+      const targetBatchTitle = batchTitleParam || matchedLive?.batch || "";
+      if (targetBatchTitle) setRequiredBatchName(targetBatchTitle);
+      if (matchedLive?.thumbnail) setLiveThumbnail(matchedLive.thumbnail);
+
+      if (!Array.isArray(purchases) || purchases.length === 0) {
+        setHasBatchAccess(false);
+        setAccessChecking(false);
+        return;
+      }
+
+      // Check if blocked by fee hold
+      const blockedSet = new Set<string>(
+        Array.isArray(payLaterQueue)
+          ? payLaterQueue.filter((q: any) => q.isBlocked).map((q: any) => q.batchTitle?.toLowerCase())
+          : []
+      );
+
+      let isAllowed = false;
+      if (targetBatchId || targetBatchTitle) {
+        isAllowed = purchases.some((p: any) => {
+          const idMatch = targetBatchId && p.id === targetBatchId;
+          const titleMatch =
+            targetBatchTitle &&
+            p.title &&
+            p.title.toLowerCase().trim() === targetBatchTitle.toLowerCase().trim();
+          const isBlocked = p.title && blockedSet.has(p.title.toLowerCase());
+          return (idMatch || titleMatch) && !isBlocked;
+        });
+      } else {
+        // Must have at least one active unblocked batch purchase
+        isAllowed = purchases.some(
+          (p: any) => !(p.title && blockedSet.has(p.title.toLowerCase()))
+        );
+      }
+
+      setHasBatchAccess(isAllowed);
+    } catch {
+      setHasBatchAccess(false);
+    } finally {
+      setAccessChecking(false);
+    }
+  }, [batchIdParam, batchTitleParam, liveIdParam, lectureTitle]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -200,6 +272,59 @@ function LiveClassContent() {
     }, 4000);
   };
 
+  if (accessChecking) {
+    return (
+      <div className="w-screen h-screen bg-[#0A0D14] text-white flex items-center justify-center text-sm font-semibold">
+        Verifying Batch Access...
+      </div>
+    );
+  }
+
+  if (!hasBatchAccess) {
+    return (
+      <div className="w-screen h-screen bg-[#0A0D14] text-white flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full bg-[#131823] border border-gray-800 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+          <div className="w-16 h-16 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-400 flex items-center justify-center mx-auto">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-block px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-300 text-[11px] font-bold uppercase tracking-wider">
+              Batch Enrollment Required
+            </span>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white">
+              Premium Live Class Locked
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              {requiredBatchName ? (
+                <>
+                  This live class is restricted exclusively to students enrolled in{" "}
+                  <strong className="text-white">{requiredBatchName}</strong>.
+                </>
+              ) : (
+                "Live interactive classes are reserved for enrolled batch students only. Enroll in a batch to unlock live sessions."
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={() => router.push("/study_v2/batches")}
+              className="flex-1 py-3 px-4 rounded-xl bg-[#5A4BDA] hover:bg-[#4939C8] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Enroll in Batch</span>
+            </button>
+            <button
+              onClick={() => router.push("/study_v2/study")}
+              className="py-3 px-4 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+            >
+              Back to Study
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={containerRef}
@@ -234,11 +359,13 @@ function LiveClassContent() {
               <span>LIVE</span>
             </div>
 
-            {/* Live Viewers Count */}
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-black/40 text-gray-200 border border-white/10 rounded-full text-xs font-semibold backdrop-blur-xs">
-              <Users className="w-3.5 h-3.5 text-red-400" />
-              <span>1,428 Watching</span>
-            </div>
+            {/* Batch Badge */}
+            {requiredBatchName && (
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-black/40 text-gray-200 border border-white/10 rounded-full text-xs font-semibold backdrop-blur-xs">
+                <Lock className="w-3 h-3 text-emerald-400" />
+                <span>{requiredBatchName}</span>
+              </div>
+            )}
           </div>
 
           {/* Title & Subject */}
@@ -252,74 +379,29 @@ function LiveClassContent() {
           </div>
         </div>
 
-        {/* Video Canvas / Smart Board Slide (Matching Screenshot Design) */}
+        {/* Video Canvas / Interactive Classroom Stage */}
         <div
           onClick={handlePlayPause}
-          className="relative w-full h-full flex items-center justify-center bg-[#E5E7EB] cursor-pointer overflow-hidden"
+          className="relative w-full h-full flex items-center justify-center bg-[#0F172A] cursor-pointer overflow-hidden"
         >
-          {/* 4K Smart Board Lecture Slide */}
-          <div className="relative w-full max-w-4xl h-full max-h-[82vh] flex flex-col items-center justify-center px-6">
-            {/* Top Inverted Ruler graphic */}
-            <div className="absolute top-8 w-72 sm:w-96 h-12 bg-[#F3F4F6] border border-gray-400 rounded-sm shadow-md flex flex-col justify-end px-3 pb-1 select-none pointer-events-none">
-              <div className="flex justify-between text-[10px] text-gray-600 font-mono">
-                <span>0</span>
-                <span>1</span>
-                <span>2</span>
-                <span>3</span>
-                <span>4</span>
-                <span>5</span>
-                <span>6</span>
-              </div>
-              <div className="flex justify-between items-end h-4 w-full">
-                {Array.from({ length: 31 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={`bg-gray-700 ${
-                      i % 5 === 0 ? "h-3.5 w-[1.5px]" : "h-2 w-[1px]"
-                    }`}
-                  />
-                ))}
-              </div>
+          {liveThumbnail && (
+            <img
+              src={liveThumbnail}
+              alt={lectureTitle}
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+            />
+          )}
+          <div className="relative w-full max-w-3xl flex flex-col items-center justify-center px-6 text-center z-10 select-none space-y-4">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-[#5A4BDA] text-white text-[11px] font-extrabold uppercase rounded-full tracking-widest shadow-lg">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              <span>{subjectName} • {requiredBatchName || "LIVE STREAM"}</span>
             </div>
-
-            {/* Main Title Typography */}
-            <div className="text-center my-auto z-10 select-none">
-              <div className="inline-block px-3 py-1 bg-[#5A4BDA] text-white text-[10px] sm:text-xs font-extrabold uppercase rounded-full mb-3 tracking-widest">
-                CLASS 8 &amp; FOUNDATION • LIVE MASTERCLASS
-              </div>
-              <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#111827] tracking-tight uppercase leading-[0.95]">
-                PHYSICAL<br />INSTRUMENT
-              </h1>
-            </div>
-
-            {/* Left Digital Multimeter Graphic */}
-            <div className="absolute left-4 sm:left-10 bottom-20 w-32 sm:w-44 h-44 sm:h-56 bg-[#FACC15] border-4 border-gray-900 rounded-3xl shadow-2xl p-3 sm:p-4 flex flex-col justify-between select-none pointer-events-none">
-              <div className="h-9 bg-gray-900 rounded-lg border-2 border-gray-700 flex items-center justify-end px-3">
-                <span className="font-mono text-emerald-400 font-bold text-base sm:text-lg">
-                  230.4 V
-                </span>
-              </div>
-              <div className="w-14 h-14 rounded-full bg-gray-900 border-4 border-gray-700 mx-auto flex items-center justify-center">
-                <div className="w-2 h-7 bg-red-500 rounded-full" />
-              </div>
-              <div className="flex justify-around pt-1">
-                <div className="w-3.5 h-3.5 rounded-full bg-red-600 border border-black" />
-                <div className="w-3.5 h-3.5 rounded-full bg-black border border-gray-700" />
-              </div>
-            </div>
-
-            {/* Right Weighing Machine Graphic */}
-            <div className="absolute right-4 sm:right-10 bottom-20 w-32 sm:w-44 h-44 sm:h-56 bg-[#0E7490] border-4 border-gray-900 rounded-3xl shadow-2xl p-3 sm:p-4 flex flex-col items-center justify-between select-none pointer-events-none">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center relative mt-1">
-                <div className="w-1 h-9 bg-red-600 rounded-full origin-bottom rotate-45" />
-                <div className="w-2.5 h-2.5 rounded-full bg-gray-900 absolute" />
-              </div>
-              <div className="w-full h-7 bg-[#FDE047] border-2 border-yellow-600 rounded-md flex items-center justify-around text-[8px] sm:text-[9px] font-mono text-gray-800 font-bold">
-                <span>| 12</span>
-                <span>| 13</span>
-                <span>| 14</span>
-              </div>
-            </div>
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight drop-shadow-md">
+              {lectureTitle}
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-300 font-medium">
+              Educator: <strong className="text-white">{facultyName}</strong>
+            </p>
           </div>
 
           {/* Pause overlay */}

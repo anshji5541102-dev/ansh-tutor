@@ -12,7 +12,7 @@ import {
   BookOpen,
   Bookmark,
 } from "lucide-react";
-import { defaultQuestions, QuestionItem } from "@/lib/test-data";
+import { QuestionItem } from "@/lib/test-data";
 
 function TestSolutionsContent() {
   const router = useRouter();
@@ -33,7 +33,8 @@ function TestSolutionsContent() {
     testTitleMap[testId] ||
     testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
   );
-  const [questions, setQuestions] = useState<QuestionItem[]>(defaultQuestions);
+  const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -55,7 +56,9 @@ function TestSolutionsContent() {
           setQuestions(found.questions);
         }
       }
-    } catch (e) {}
+    } catch (e) {} finally {
+      setIsLoaded(true);
+    }
   }, [testId]);
 
   const currentTestTitle = testTitle;
@@ -141,7 +144,7 @@ function TestSolutionsContent() {
   }, [testId]);
 
   // Combine questions with actual user choices
-  const solutionsList = defaultQuestions.map((q) => {
+  const solutionsList = questions.map((q) => {
     const userChoice = userAnswers[q.id] || null;
     let status: "correct" | "incorrect" | "skipped" = "skipped";
     if (userChoice) {
@@ -206,6 +209,36 @@ function TestSolutionsContent() {
       </button>
     );
   };
+
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center text-sm font-semibold text-gray-600">
+        Loading Solutions...
+      </div>
+    );
+  }
+
+  if (solutionsList.length === 0 || !currentQ) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6 font-sans">
+        <div className="bg-white rounded-3xl border border-gray-200 p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-[#5A4BDA] flex items-center justify-center mx-auto">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-bold text-gray-900">{testTitle}</h2>
+          <p className="text-xs text-gray-500">
+            Solutions and answer keys will appear here once questions are published for this test.
+          </p>
+          <button
+            onClick={() => router.push("/study_v2/study")}
+            className="px-6 py-2.5 bg-[#5A4BDA] text-white text-xs font-bold rounded-xl cursor-pointer hover:bg-[#4939C8]"
+          >
+            Back to Study
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white text-gray-900 flex flex-col font-sans select-none">

@@ -98,7 +98,7 @@ export default function TestSeriesPage() {
             <div className="mt-8 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               
               <h3 className="text-[20px] sm:text-[22px] font-bold text-[#1B212D] tracking-tight">
-                Recommended (5)
+                Recommended ({testsList.length})
               </h3>
 
               {/* Filter Pills */}

@@ -182,44 +182,14 @@ function WatchPlayerContent() {
             </div>
           </div>
 
-          {/* Main Title Typography */}
-          <div className="text-center my-auto z-10">
-            <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-[#111827] tracking-tight uppercase leading-[0.95]">
-              PHYSICAL<br />INSTRUMENT
+          {/* Main Dynamic Title Typography */}
+          <div className="text-center my-auto z-10 px-6 max-w-3xl space-y-3">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#5A4BDA] text-white text-xs font-bold uppercase tracking-wider">
+              {subjectName}
+            </span>
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#111827] tracking-tight leading-tight">
+              {lectureTitle}
             </h1>
-          </div>
-
-          {/* Left Digital Multimeter Graphic */}
-          <div className="absolute left-6 sm:left-12 bottom-20 w-36 sm:w-48 h-48 sm:h-60 bg-[#FACC15] border-4 border-gray-900 rounded-3xl shadow-2xl p-4 flex flex-col justify-between select-none pointer-events-none">
-            {/* Screen */}
-            <div className="h-10 bg-gray-900 rounded-lg border-2 border-gray-700 flex items-center justify-end px-3">
-              <span className="font-mono text-emerald-400 font-bold text-lg">0.00</span>
-            </div>
-            {/* Rotary Dial */}
-            <div className="w-16 h-16 rounded-full bg-gray-900 border-4 border-gray-700 mx-auto flex items-center justify-center">
-              <div className="w-2 h-8 bg-red-500 rounded-full" />
-            </div>
-            {/* Ports */}
-            <div className="flex justify-around pt-2">
-              <div className="w-4 h-4 rounded-full bg-red-600 border border-black" />
-              <div className="w-4 h-4 rounded-full bg-black border border-gray-700" />
-            </div>
-          </div>
-
-          {/* Right Weighing Machine Graphic */}
-          <div className="absolute right-6 sm:right-12 bottom-20 w-36 sm:w-48 h-48 sm:h-60 bg-[#0E7490] border-4 border-gray-900 rounded-3xl shadow-2xl p-4 flex flex-col items-center justify-between select-none pointer-events-none">
-            {/* Round Gauge */}
-            <div className="w-24 h-24 rounded-full bg-white border-4 border-gray-300 flex items-center justify-center relative mt-2">
-              <div className="w-1 h-10 bg-red-600 rounded-full origin-bottom rotate-45" />
-              <div className="w-3 h-3 rounded-full bg-gray-900 absolute" />
-            </div>
-            {/* Wrapped Measuring Tape */}
-            <div className="w-full h-8 bg-[#FDE047] border-2 border-yellow-600 rounded-md flex items-center justify-around text-[9px] font-mono text-gray-800 font-bold">
-              <span>| 12</span>
-              <span>| 13</span>
-              <span>| 14</span>
-              <span>| 15</span>
-            </div>
           </div>
         </div>
 

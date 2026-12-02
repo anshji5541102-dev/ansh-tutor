@@ -28,7 +28,6 @@ const subjectMeta: Record<string, { title: string; short: string; code: string }
   science: { title: 'Science', short: 'Science', code: 'Sc' },
   english: { title: 'English', short: 'English', code: 'En' },
   sst: { title: 'SST', short: 'SST', code: 'Ss' },
-  hindi: { title: 'Hindi', short: 'Hindi', code: 'Hi' },
   'most-important': { title: 'Most Important Topics', short: 'Important', code: 'Mo' },
 }
 
@@ -256,13 +255,21 @@ function SubjectDetailContent() {
                         <div className="flex items-start justify-between gap-4 mb-5">
                           <div className="flex items-center gap-4">
                             <div className="w-[72px] h-[72px] sm:w-[80px] sm:h-[80px] rounded-xl bg-[#FCE7E4] relative overflow-hidden flex items-end justify-center shrink-0 shadow-2xs">
-                              <Image
-                                src="/tutor-ansh.png"
-                                alt="Educator"
-                                width={75}
-                                height={75}
-                                className="object-contain object-bottom"
-                              />
+                              {lec.thumbnail ? (
+                                <img
+                                  src={lec.thumbnail}
+                                  alt={lec.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Image
+                                  src="/tutor-ansh.png"
+                                  alt="Educator"
+                                  width={75}
+                                  height={75}
+                                  className="object-contain object-bottom"
+                                />
+                              )}
                               <div className="absolute right-1.5 bottom-1.5 w-5 h-5 rounded-full bg-[#EF4444] text-white flex items-center justify-center shadow-xs">
                                 <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
                               </div>
@@ -412,17 +419,23 @@ function SubjectDetailContent() {
                     notesList.map((note, idx) => (
                       <div key={idx} className="border border-[#E5E7EB] rounded-2xl p-5 sm:p-6 bg-white shadow-2xs hover:border-gray-300 transition-colors">
                         <div className="flex items-start gap-4 mb-4">
-                          <div className="w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#BAE6FD] relative flex items-center justify-center shrink-0 shadow-2xs">
-                            <div className="w-9 h-10 bg-white rounded-[7px] shadow-2xs p-1.5 flex flex-col justify-between border border-blue-100">
-                              <div className="space-y-1 pt-0.5">
-                                <div className="h-[2px] w-full bg-blue-200 rounded-full" />
-                                <div className="h-[2px] w-full bg-blue-200 rounded-full" />
-                                <div className="h-[2px] w-full bg-blue-200 rounded-full" />
-                                <div className="h-[2px] w-3/4 bg-blue-200 rounded-full" />
-                              </div>
-                              <div className="h-[1.5px] w-1/2 bg-blue-100 rounded-full" />
+                          {note.thumbnail ? (
+                            <div className="w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden shrink-0 shadow-2xs border border-gray-200 bg-gray-100">
+                              <img src={note.thumbnail} alt={note.title} className="w-full h-full object-cover" />
                             </div>
-                          </div>
+                          ) : (
+                            <div className="w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-2xl bg-[#BAE6FD] relative flex items-center justify-center shrink-0 shadow-2xs">
+                              <div className="w-9 h-10 bg-white rounded-[7px] shadow-2xs p-1.5 flex flex-col justify-between border border-blue-100">
+                                <div className="space-y-1 pt-0.5">
+                                  <div className="h-[2px] w-full bg-blue-200 rounded-full" />
+                                  <div className="h-[2px] w-full bg-blue-200 rounded-full" />
+                                  <div className="h-[2px] w-full bg-blue-200 rounded-full" />
+                                  <div className="h-[2px] w-3/4 bg-blue-200 rounded-full" />
+                                </div>
+                                <div className="h-[1.5px] w-1/2 bg-blue-100 rounded-full" />
+                              </div>
+                            </div>
+                          )}
                           <div className="space-y-1">
                             <div className="text-xs text-gray-500 flex items-center gap-1.5 font-medium">
                               <span className="uppercase font-semibold tracking-wider text-[11px] text-gray-500">NOTES</span>

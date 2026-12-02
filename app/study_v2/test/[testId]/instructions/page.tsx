@@ -10,7 +10,7 @@ function TestInstructionsContent() {
   const testId = (params?.testId as string) || 'dpp-1'
 
   const [step, setStep] = useState<1 | 2>(1)
-  const [language, setLanguage] = useState<'English' | 'Hindi'>('English')
+  const [language, setLanguage] = useState<'English'>('English')
   const [declarationChecked, setDeclarationChecked] = useState(false)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
 
@@ -57,7 +57,7 @@ function TestInstructionsContent() {
 
               {langDropdownOpen && (
                 <div className="absolute right-0 mt-1 w-28 bg-white border border-gray-200 rounded-md shadow-lg z-20 py-1 text-xs">
-                  {(['English', 'Hindi'] as const).map((l) => (
+                  {(['English'] as const).map((l) => (
                     <button
                       key={l}
                       type="button"
@@ -201,7 +201,6 @@ function TestInstructionsContent() {
                     className="border border-gray-300 rounded px-3 py-1.5 text-xs font-semibold bg-white text-gray-800 focus:outline-none focus:border-[#5A4BDA]"
                   >
                     <option value="English">English</option>
-                    <option value="Hindi">Hindi</option>
                   </select>
                 </div>
               </div>

@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminSidebar, { AdminTab } from "@/components/admin/AdminSidebar";
-import { isBatchValid, getDaysRemaining, defaultAcademicBatches } from "@/lib/batchValidity";
-import { defaultQuestions, QuestionItem } from "@/lib/test-data";
+import { isBatchValid, getDaysRemaining } from "@/lib/batchValidity";
+import { QuestionItem } from "@/lib/test-data";
+import DateGridPicker, { formatDateLong } from "@/components/ui/DateGridPicker";
 import {
   LayoutDashboard,
   ShieldAlert,
@@ -100,6 +101,7 @@ interface LectureRecord {
   duration: string;
   videoUrl: string;
   date: string;
+  thumbnail?: string;
 }
 
 interface NotesRecord {
@@ -111,6 +113,7 @@ interface NotesRecord {
   fileName: string;
   pages: number;
   date: string;
+  thumbnail?: string;
 }
 
 interface DppRecord {
@@ -129,6 +132,7 @@ interface DppRecord {
   positiveMarks?: number;
   negativeMarks?: number;
   questions?: QuestionItem[];
+  thumbnail?: string;
 }
 
 // TEST SERIES & CBT
@@ -146,6 +150,7 @@ interface TestSeriesRecord {
   negativeMarks?: number;
   batchId?: string;
   questions?: QuestionItem[];
+  thumbnail?: string;
 }
 
 // DIGITAL LIBRARY
@@ -160,6 +165,7 @@ interface LibraryResourceRecord {
   topics: string[];
   coverBg: string;
   coverAccent: string;
+  thumbnail?: string;
 }
 
 interface LiveClassRecord {
@@ -167,10 +173,12 @@ interface LiveClassRecord {
   title: string;
   subject: string;
   faculty: string;
+  batchId?: string;
   batch: string;
   time: string;
   date: string;
   isLive: boolean;
+  thumbnail?: string;
 }
 
 interface StudentDirectoryItem {
@@ -200,6 +208,87 @@ interface SupportTicketItem {
   message: string;
   date: string;
   status: "Open" | "Resolved";
+}
+
+// Reusable Direct Thumbnail / Image Upload Component
+function ThumbnailUploadField({
+  label,
+  value,
+  onChange,
+  aspectRatio = "16:9",
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  aspectRatio?: string;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file (PNG, JPG, WebP).");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const res = event.target?.result as string;
+      if (res) onChange(res);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <label className="font-bold text-gray-700 block text-xs">{label}</label>
+        {value && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange("");
+              if (fileInputRef.current) fileInputRef.current.value = "";
+            }}
+            className="text-[11px] font-bold text-red-600 hover:text-red-700 cursor-pointer"
+          >
+            Remove Image
+          </button>
+        )}
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFile}
+        accept="image/png, image/jpeg, image/jpg, image/webp"
+        className="hidden"
+      />
+
+      {value ? (
+        <div className="relative rounded-xl overflow-hidden border border-gray-200 group bg-gray-100 flex items-center justify-center max-h-36">
+          <img src={value} alt="Preview" className="w-full h-full object-cover max-h-36" />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="absolute inset-0 bg-black/45 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 font-bold text-xs cursor-pointer"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>Change Image</span>
+          </button>
+        </div>
+      ) : (
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          className="border-2 border-dashed border-gray-300 hover:border-[#5A4BDA] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1 cursor-pointer bg-gray-50/60 hover:bg-indigo-50/30 transition-all text-center"
+        >
+          <UploadCloud className="w-5 h-5 text-[#5A4BDA]" />
+          <span className="font-bold text-xs text-gray-700">Click to upload thumbnail</span>
+          <span className="text-[10px] text-gray-400">PNG, JPG, WebP ({aspectRatio})</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function AdminPortalContent() {
@@ -297,9 +386,7 @@ function AdminPortalContent() {
 
   // Handler: Open Question Studio
   const handleOpenQuestionStudio = (type: "test" | "dpp", item: any) => {
-    const questions = Array.isArray(item.questions) && item.questions.length > 0
-      ? item.questions
-      : defaultQuestions.slice(0, 5).map((q, idx) => ({ ...q, id: Date.now() + idx, questionNumber: idx + 1 }));
+    const questions = Array.isArray(item.questions) ? item.questions : [];
 
     const updatedItem = {
       ...item,
@@ -445,36 +532,6 @@ function AdminPortalContent() {
     showToast("Question removed from test");
   };
 
-  // Handler: Seed 5 curriculum questions
-  const handleSeedQuestions = () => {
-    if (!activeAssessment) return;
-    const currentQuestions: QuestionItem[] = activeAssessment.item.questions || [];
-    const sample = defaultQuestions.slice(0, 5).map((q, i) => ({
-      ...q,
-      id: Date.now() + i,
-      questionNumber: currentQuestions.length + i + 1,
-      subject: activeAssessment.item.subject || "Mathematics",
-    }));
-
-    const updatedQuestions = [...currentQuestions, ...sample];
-    const updatedItem = {
-      ...activeAssessment.item,
-      questions: updatedQuestions,
-      questionsCount: updatedQuestions.length,
-      totalQuestions: updatedQuestions.length,
-      totalMarks: updatedQuestions.length * (activeAssessment.item.positiveMarks || 4),
-    };
-
-    setActiveAssessment({ type: activeAssessment.type, item: updatedItem });
-
-    if (activeAssessment.type === "test") {
-      setTestSeriesList((prev) => prev.map((t) => (t.id === updatedItem.id ? updatedItem : t)));
-    } else {
-      setDppsList((prev) => prev.map((d) => (d.id === updatedItem.id ? updatedItem : d)));
-    }
-    showToast("Added 5 curriculum practice questions!");
-  };
-
   // Handler: Open Assessment Settings & Marking Scheme Modal
   const handleOpenSettings = (type: "test" | "dpp", item: any) => {
     setEditingAssessment({ type, item });
@@ -537,6 +594,10 @@ function AdminPortalContent() {
   const [wizDuration, setWizDuration] = useState<number>(20);
   const [wizPositiveMarks, setWizPositiveMarks] = useState<number>(4);
   const [wizNegativeMarks, setWizNegativeMarks] = useState<number>(1);
+  const [wizThumbnail, setWizThumbnail] = useState<string>("");
+  const [wizScheduledDate, setWizScheduledDate] = useState<string>("");
+  const [todayLabel, setTodayLabel] = useState<string>("Today");
+  const [tomorrowLabel, setTomorrowLabel] = useState<string>("Tomorrow");
 
   // Step 2: Questions & Solutions Builder
   const [wizQuestions, setWizQuestions] = useState<QuestionItem[]>([]);
@@ -552,51 +613,42 @@ function AdminPortalContent() {
   const [wizQExplanation, setWizQExplanation] = useState("");
   const [wizQConcept, setWizQConcept] = useState("");
 
-  // Open Wizard for DPP
+  // Open Wizard for DPP (Clean start - no demo questions)
   const handleOpenDppWizard = () => {
     setWizardType("dpp");
     setWizCategory("DPP_QUIZ");
-    setWizTitle("DPP 03: Quadratic Equations & Roots Problem Drill");
-    setWizCode("DPP 03");
+    setWizTitle("");
+    setWizCode("");
     setWizSubject(selectedSubject || "Mathematics");
-    setWizChapter("CH - 02 Quadratic Equations");
+    setWizChapter("");
     setWizDuration(20);
     setWizPositiveMarks(4);
     setWizNegativeMarks(1);
+    setWizThumbnail("");
 
-    // Seed 5 high-quality default practice questions right from the start
-    const initial = defaultQuestions.slice(0, 5).map((q, idx) => ({
-      ...q,
-      id: Date.now() + idx,
-      questionNumber: idx + 1,
-      subject: selectedSubject || "Mathematics",
-    }));
-    setWizQuestions(initial);
+    // Start with empty questions list - no demo content!
+    setWizQuestions([]);
     setWizIsAddingQ(false);
     setWizEditingIndex(null);
     setWizardStep(1);
     setAssessmentWizardOpen(true);
   };
 
-  // Open Wizard for CBT Test
+  // Open Wizard for CBT Test (Clean start - no demo questions)
   const handleOpenTestWizard = () => {
     setWizardType("test");
     setWizCategory("FULL_MOCK");
-    setWizTitle("JEE Main & Advanced All-India Full Syllabus CBT Mock 02");
-    setWizCode("CBT MOCK 02");
+    setWizTitle("");
+    setWizCode("");
     setWizSubject(selectedSubject || "Mathematics");
-    setWizChapter("Full Syllabus Comprehensive");
+    setWizChapter("");
     setWizDuration(180);
     setWizPositiveMarks(4);
     setWizNegativeMarks(1);
+    setWizThumbnail("");
 
-    const initial = defaultQuestions.map((q, idx) => ({
-      ...q,
-      id: Date.now() + idx,
-      questionNumber: idx + 1,
-      subject: selectedSubject || "Mathematics",
-    }));
-    setWizQuestions(initial);
+    // Start with empty questions list - no demo content!
+    setWizQuestions([]);
     setWizIsAddingQ(false);
     setWizEditingIndex(null);
     setWizardStep(1);
@@ -689,19 +741,6 @@ function AdminPortalContent() {
   };
 
   // Auto-fill 5 more questions in Wizard
-  const handleWizAutoFill = () => {
-    const more = defaultQuestions.slice(0, 5).map((q, i) => ({
-      ...q,
-      id: Date.now() + i,
-      questionNumber: wizQuestions.length + i + 1,
-      subject: wizSubject,
-      positiveMarks: wizPositiveMarks,
-      negativeMarks: wizNegativeMarks,
-    }));
-    setWizQuestions((prev) => [...prev, ...more]);
-    showToast("Loaded 5 standard practice questions!");
-  };
-
   // Final Publish Handler
   const handleFinalPublishAssessment = () => {
     if (!wizTitle.trim()) {
@@ -720,18 +759,19 @@ function AdminPortalContent() {
         id: `dpp-${Date.now()}`,
         batchId: selectedBatchId || batchesList[0]?.id || "batch-class-8",
         subject: wizSubject,
-        chapter: wizChapter,
-        dppNumber: wizCode.trim() || "DPP",
+        chapter: wizChapter || "General Chapter",
+        dppNumber: wizCode.trim() || `DPP ${dppsList.length + 1}`,
         title: wizTitle.trim(),
         questionsCount: wizQuestions.length,
         durationMins: Number(wizDuration) || 20,
         positiveMarks: Number(wizPositiveMarks) || 4,
         negativeMarks: Number(wizNegativeMarks) || 0,
         totalMarks: totalMarks,
-        dppFile: `${wizCode.replace(/\s+/g, "_")}_Questions.pdf`,
-        solutionFile: `${wizCode.replace(/\s+/g, "_")}_Solutions.pdf`,
+        dppFile: `${(wizCode || "DPP").replace(/\s+/g, "_")}_Questions.pdf`,
+        solutionFile: `${(wizCode || "DPP").replace(/\s+/g, "_")}_Solutions.pdf`,
         date: "Today",
         questions: wizQuestions,
+        thumbnail: wizThumbnail || undefined,
       };
 
       setDppsList((prev) => [newDpp, ...prev]);
@@ -749,8 +789,10 @@ function AdminPortalContent() {
         totalQuestions: wizQuestions.length,
         totalMarks: totalMarks,
         status: "Published",
-        scheduledDate: "Active Now",
+        scheduledDate: wizScheduledDate || formatDateLong(new Date()),
+        batchId: selectedBatchId || batchesList[0]?.id || "batch-class-8",
         questions: wizQuestions,
+        thumbnail: wizThumbnail || undefined,
       };
 
       setTestSeriesList((prev) => [newTest, ...prev]);
@@ -779,34 +821,39 @@ function AdminPortalContent() {
 
   // Form states for Content Upload
   const [newLecTitle, setNewLecTitle] = useState("");
-  const [newLecChapter, setNewLecChapter] = useState("CH - 01 Rational Numbers");
-  const [newLecNumber, setNewLecNumber] = useState("Lec 01");
+  const [newLecChapter, setNewLecChapter] = useState("");
+  const [newLecNumber, setNewLecNumber] = useState("");
   const [newLecEducator, setNewLecEducator] = useState("");
-  const [newLecDuration, setNewLecDuration] = useState("45 mins");
+  const [newLecDuration, setNewLecDuration] = useState("");
   const [newLecUrl, setNewLecUrl] = useState("");
+  const [newLecThumbnail, setNewLecThumbnail] = useState("");
 
   const [newNoteTitle, setNewNoteTitle] = useState("");
-  const [newNoteChapter, setNewNoteChapter] = useState("CH - 01 Rational Numbers");
-  const [newNoteFileName, setNewNoteFileName] = useState("Chapter_Notes.pdf");
-  const [newNotePages, setNewNotePages] = useState("12");
+  const [newNoteChapter, setNewNoteChapter] = useState("");
+  const [newNoteFileName, setNewNoteFileName] = useState("");
+  const [newNotePages, setNewNotePages] = useState("");
+  const [newNoteThumbnail, setNewNoteThumbnail] = useState("");
 
   const [newDppTitle, setNewDppTitle] = useState("");
-  const [newDppChapter, setNewDppChapter] = useState("CH - 01 Rational Numbers");
-  const [newDppNumber, setNewDppNumber] = useState("DPP 02");
-  const [newDppQuestions, setNewDppQuestions] = useState("15");
-  const [newDppMarks, setNewDppMarks] = useState("60");
+  const [newDppChapter, setNewDppChapter] = useState("");
+  const [newDppNumber, setNewDppNumber] = useState("");
+  const [newDppQuestions, setNewDppQuestions] = useState("");
+  const [newDppMarks, setNewDppMarks] = useState("");
+  const [newDppThumbnail, setNewDppThumbnail] = useState("");
 
   const [newTestTitle, setNewTestTitle] = useState("");
   const [newTestType, setNewTestType] = useState<"FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ">("FULL_MOCK");
   const [newTestDuration, setNewTestDuration] = useState("180");
   const [newTestMarks, setNewTestMarks] = useState("100");
   const [newTestQuestions, setNewTestQuestions] = useState("25");
+  const [newTestThumbnail, setNewTestThumbnail] = useState("");
 
   const [newLibTitle, setNewLibTitle] = useState("");
   const [newLibCategory, setNewLibCategory] = useState<"Question Bank" | "Formula Sheet" | "NCERT Exemplar" | "PYQs">("Question Bank");
   const [newLibSubject, setNewLibSubject] = useState("Mathematics");
-  const [newLibQuestions, setNewLibQuestions] = useState("150");
-  const [newLibTopics, setNewLibTopics] = useState("Complete Chapter Drill");
+  const [newLibQuestions, setNewLibQuestions] = useState("");
+  const [newLibTopics, setNewLibTopics] = useState("");
+  const [newLibThumbnail, setNewLibThumbnail] = useState("");
 
   const [newBatchTitle, setNewBatchTitle] = useState("");
   const [newBatchGrade, setNewBatchGrade] = useState("Class 8");
@@ -814,9 +861,11 @@ function AdminPortalContent() {
   const [newBatchTargetYear, setNewBatchTargetYear] = useState("Session 2026-27");
   const [newBatchValidityDate, setNewBatchValidityDate] = useState("31 March 2027");
   const [newBatchBannerBg, setNewBatchBannerBg] = useState("bg-gradient-to-r from-[#5A4BDA] to-[#7B61FF]");
-  const [newBatchBannerImg, setNewBatchBannerImg] = useState("/batches/banner_umang_term2.png");
+  const [newBatchBannerImg, setNewBatchBannerImg] = useState("");
   const [bannerUploadFileName, setBannerUploadFileName] = useState<string>("");
   const [bannerUploadFileSize, setBannerUploadFileSize] = useState<string>("");
+  const [showBannerUrlInput, setShowBannerUrlInput] = useState(false);
+  const [bannerUrlInputVal, setBannerUrlInputVal] = useState("");
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleBannerFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -962,7 +1011,11 @@ function AdminPortalContent() {
   const [newLiveTitle, setNewLiveTitle] = useState("");
   const [newLiveSubject, setNewLiveSubject] = useState("Physics");
   const [newLiveFaculty, setNewLiveFaculty] = useState("");
-  const [newLiveTime, setNewLiveTime] = useState("06:00 PM - 07:30 PM");
+  const [newLiveTime, setNewLiveTime] = useState("");
+  const [newLiveDate, setNewLiveDate] = useState("");
+  const [newLiveBatchId, setNewLiveBatchId] = useState("");
+  const [newLiveBatchTitle, setNewLiveBatchTitle] = useState("");
+  const [newLiveThumbnail, setNewLiveThumbnail] = useState("");
 
   const [newAnnTitle, setNewAnnTitle] = useState("");
   const [newAnnTarget, setNewAnnTarget] = useState("All Students");
@@ -1006,6 +1059,15 @@ function AdminPortalContent() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const t = new Date();
+      const tm = new Date(t.getTime() + 86400000);
+      const tStr = formatDateLong(t);
+      const tmStr = formatDateLong(tm);
+      setTodayLabel(tStr);
+      setTomorrowLabel(tmStr);
+      setWizScheduledDate(tStr);
+      setNewLiveDate(tStr);
+
       try {
         const storedBatches = localStorage.getItem("ansh_admin_batches");
         if (storedBatches !== null) {
@@ -1171,17 +1233,24 @@ function AdminPortalContent() {
       id: `lec-${Date.now()}`,
       batchId: targetBatchId,
       subject: targetSubject,
-      chapter: newLecChapter,
-      lectureNumber: newLecNumber,
+      chapter: newLecChapter.trim() || "Chapter 01",
+      lectureNumber: newLecNumber.trim() || "Lec 01",
       title: newLecTitle.trim(),
-      educator: newLecEducator,
-      duration: newLecDuration,
-      videoUrl: newLecUrl,
+      educator: newLecEducator.trim() || "Faculty",
+      duration: newLecDuration.trim() || "45 mins",
+      videoUrl: newLecUrl.trim(),
       date: "Today",
+      thumbnail: newLecThumbnail || undefined,
     };
 
     setLecturesList((prev) => [newLec, ...prev]);
     setNewLecTitle("");
+    setNewLecChapter("");
+    setNewLecNumber("");
+    setNewLecEducator("");
+    setNewLecDuration("");
+    setNewLecUrl("");
+    setNewLecThumbnail("");
     setUploadLectureModalOpen(false);
     showToast(`Recorded Lecture "${newLec.title}" uploaded!`);
   };
@@ -1197,15 +1266,20 @@ function AdminPortalContent() {
       id: `not-${Date.now()}`,
       batchId: targetBatchId,
       subject: targetSubject,
-      chapter: newNoteChapter,
+      chapter: newNoteChapter.trim() || "Chapter 01",
       title: newNoteTitle.trim(),
-      fileName: newNoteFileName.trim() || "Lecture_Notes.pdf",
-      pages: parseInt(newNotePages, 10) || 10,
+      fileName: newNoteFileName.trim() || `${newNoteTitle.trim().replace(/\s+/g, "_")}.pdf`,
+      pages: parseInt(newNotePages, 10) || 1,
       date: "Today",
+      thumbnail: newNoteThumbnail || undefined,
     };
 
     setNotesList((prev) => [newNote, ...prev]);
     setNewNoteTitle("");
+    setNewNoteChapter("");
+    setNewNoteFileName("");
+    setNewNotePages("");
+    setNewNoteThumbnail("");
     setUploadNotesModalOpen(false);
     showToast(`Lecture Notes PDF "${newNote.title}" uploaded!`);
   };
@@ -1217,57 +1291,47 @@ function AdminPortalContent() {
     const targetSubject = !selectedSubject || selectedSubject === "All" ? "Mathematics" : selectedSubject;
     const targetBatchId = selectedBatchId || batchesList[0]?.id || "batch-class-8";
 
-    const qCount = parseInt(newDppQuestions, 10) || 5;
     const pos = parseInt(newDppPositiveMarks, 10) || 4;
     const neg = parseInt(newDppNegativeMarks, 10) || 0;
     const dur = parseInt(newDppDuration, 10) || 20;
-
-    const initialQuestions: QuestionItem[] = defaultQuestions.slice(0, Math.min(qCount, 5)).map((q, idx) => ({
-      ...q,
-      id: Date.now() + idx,
-      questionNumber: idx + 1,
-      subject: targetSubject,
-    }));
 
     const newDpp: DppRecord = {
       id: `dpp-${Date.now()}`,
       batchId: targetBatchId,
       subject: targetSubject,
-      chapter: newDppChapter,
-      dppNumber: newDppNumber,
+      chapter: newDppChapter.trim() || "Chapter 01",
+      dppNumber: newDppNumber.trim() || `DPP ${dppsList.length + 1}`,
       title: newDppTitle.trim(),
-      questionsCount: initialQuestions.length,
+      questionsCount: 0,
       durationMins: dur,
       positiveMarks: pos,
       negativeMarks: neg,
-      totalMarks: initialQuestions.length * pos,
-      dppFile: `${newDppNumber}_Question_Sheet.pdf`,
-      solutionFile: `${newDppNumber}_Solutions.pdf`,
+      totalMarks: 0,
+      dppFile: `${(newDppNumber || "DPP").replace(/\s+/g, "_")}_Questions.pdf`,
+      solutionFile: `${(newDppNumber || "DPP").replace(/\s+/g, "_")}_Solutions.pdf`,
       date: "Today",
-      questions: initialQuestions,
+      questions: [],
+      thumbnail: newDppThumbnail || undefined,
     };
 
     setDppsList((prev) => [newDpp, ...prev]);
     setNewDppTitle("");
+    setNewDppChapter("");
+    setNewDppNumber("");
+    setNewDppQuestions("");
+    setNewDppMarks("");
+    setNewDppThumbnail("");
     setUploadDppModalOpen(false);
-    showToast(`DPP "${newDpp.dppNumber}" created with ${pos}/-${neg} marking scheme! Click "Manage Questions" to modify questions.`);
+    showToast(`DPP "${newDpp.dppNumber}" created! Click "Manage Questions" to add questions.`);
   };
 
   const handleCreateTest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTestTitle.trim()) return;
 
-    const qCount = parseInt(newTestQuestions, 10) || 5;
     const pos = parseInt(newTestPositiveMarks, 10) || 4;
     const neg = parseInt(newTestNegativeMarks, 10) || 1;
     const dur = parseInt(newTestDuration, 10) || 90;
-
-    const initialQuestions: QuestionItem[] = defaultQuestions.slice(0, Math.min(qCount, 5)).map((q, idx) => ({
-      ...q,
-      id: Date.now() + idx,
-      questionNumber: idx + 1,
-      subject: selectedSubject,
-    }));
 
     const newTest: TestSeriesRecord = {
       id: `test-${Date.now()}`,
@@ -1277,17 +1341,19 @@ function AdminPortalContent() {
       durationMins: dur,
       positiveMarks: pos,
       negativeMarks: neg,
-      totalQuestions: initialQuestions.length,
-      totalMarks: initialQuestions.length * pos,
+      totalQuestions: 0,
+      totalMarks: 0,
       status: "Published",
       scheduledDate: "Active Now",
-      questions: initialQuestions,
+      questions: [],
+      thumbnail: newTestThumbnail || undefined,
     };
 
     setTestSeriesList((prev) => [newTest, ...prev]);
     setNewTestTitle("");
+    setNewTestThumbnail("");
     setCreateTestModalOpen(false);
-    showToast(`Test "${newTest.title}" published with ${pos}/-${neg} scheme! Click "Manage Questions" to customize questions.`);
+    showToast(`Test "${newTest.title}" published! Click "Manage Questions" to add questions.`);
   };
 
   const handleUploadLibrary = (e: React.FormEvent) => {
@@ -1302,13 +1368,17 @@ function AdminPortalContent() {
       classGrade: "Class 8",
       questionsCount: parseInt(newLibQuestions, 10) || 100,
       fileName: `${newLibTitle.replace(/\s+/g, "_")}.pdf`,
-      topics: newLibTopics.split(",").map((t) => t.trim()).filter(Boolean),
+      topics: newLibTopics ? newLibTopics.split(",").map((t) => t.trim()).filter(Boolean) : ["General"],
       coverBg: "from-[#1E1B4B] to-[#312E81]",
       coverAccent: "#818CF8",
+      thumbnail: newLibThumbnail || undefined,
     };
 
     setLibraryList((prev) => [newRes, ...prev]);
     setNewLibTitle("");
+    setNewLibQuestions("");
+    setNewLibTopics("");
+    setNewLibThumbnail("");
     setUploadLibraryModalOpen(false);
     showToast(`Library Resource "${newRes.title}" published!`);
   };
@@ -1328,12 +1398,13 @@ function AdminPortalContent() {
       bannerBg: newBatchBannerBg || "bg-gradient-to-r from-[#5A4BDA] to-[#7B61FF]",
       bannerTextColor: "text-white",
       bannerLabel: `${newBatchGrade.toUpperCase()} • ${newBatchTitle.toUpperCase()}`,
-      bannerImg: newBatchBannerImg || "/batches/banner_umang_term2.png",
+      bannerImg: newBatchBannerImg || "",
     };
 
     setBatchesList((prev) => [newBatch, ...prev]);
     setNewBatchTitle("");
     setNewBatchFaculty("");
+    setNewBatchBannerImg("");
     setBannerUploadFileName("");
     setBannerUploadFileSize("");
     setAddBatchModalOpen(false);
@@ -1344,22 +1415,43 @@ function AdminPortalContent() {
     e.preventDefault();
     if (!newLiveTitle.trim()) return;
 
+    if (batchesList.length === 0) {
+      showToast("Please create an Academic Batch first before scheduling a live class.");
+      return;
+    }
+
+    const selectedBatch = batchesList.find((b) => b.id === newLiveBatchId) || batchesList[0];
+    const targetBatchTitle = newLiveBatchTitle.trim() || selectedBatch?.title || "";
+    const targetBatchId = newLiveBatchId || selectedBatch?.id || "";
+
+    if (!targetBatchId) {
+      showToast("Please select a target Academic Batch for this live class.");
+      return;
+    }
+
     const newClass: LiveClassRecord = {
       id: `live-${Date.now()}`,
       title: newLiveTitle.trim(),
       subject: newLiveSubject,
       faculty: newLiveFaculty.trim() || "Faculty Teacher",
-      batch: batchesList[0]?.title || "Umang Term II 2027",
-      time: newLiveTime,
-      date: "Today",
+      batchId: targetBatchId,
+      batch: targetBatchTitle,
+      time: newLiveTime.trim() || "06:00 PM - 07:30 PM",
+      date: newLiveDate || formatDateLong(new Date()),
       isLive: true,
+      thumbnail: newLiveThumbnail || undefined,
     };
 
     setLiveList((prev) => [newClass, ...prev]);
     setNewLiveTitle("");
     setNewLiveFaculty("");
+    setNewLiveTime("");
+    setNewLiveDate(formatDateLong(new Date()));
+    setNewLiveBatchId("");
+    setNewLiveBatchTitle("");
+    setNewLiveThumbnail("");
     setAddLiveModalOpen(false);
-    showToast(`Live Class scheduled!`);
+    showToast(`Live Class scheduled exclusively for batch "${targetBatchTitle}"!`);
   };
 
   const handleCreateAnnouncement = (e: React.FormEvent) => {
@@ -1760,7 +1852,7 @@ function AdminPortalContent() {
 
                 {/* Select Subject Pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {["All", "Mathematics", "Science", "English", "SST", "Hindi"].map((subj) => (
+                  {["All", "Mathematics", "Science", "English", "SST"].map((subj) => (
                     <button
                       key={subj}
                       onClick={() => setSelectedSubject(subj)}
@@ -1818,28 +1910,35 @@ function AdminPortalContent() {
                         key={lec.id}
                         className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-purple-50 text-[#5A4BDA] text-[10px] font-bold">
-                              {lec.lectureNumber}
-                            </span>
-                            <span className="text-xs font-semibold text-gray-400">•</span>
-                            <span className="text-xs font-bold text-gray-600">{lec.chapter}</span>
-                          </div>
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          {lec.thumbnail && (
+                            <div className="w-24 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                              <img src={lec.thumbnail} alt={lec.title} className="w-full h-full object-cover" />
+                            </div>
+                          )}
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-purple-50 text-[#5A4BDA] text-[10px] font-bold">
+                                {lec.lectureNumber}
+                              </span>
+                              <span className="text-xs font-semibold text-gray-400">•</span>
+                              <span className="text-xs font-bold text-gray-600">{lec.chapter}</span>
+                            </div>
 
-                          <h3 className="text-base font-bold text-[#1B212D]">
-                            {lec.title}
-                          </h3>
+                            <h3 className="text-base font-bold text-[#1B212D] truncate">
+                              {lec.title}
+                            </h3>
 
-                          <div className="flex items-center gap-3 text-xs text-gray-500">
-                            <span>Educator: <strong className="text-gray-700">{lec.educator}</strong></span>
-                            <span>•</span>
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-gray-400" />
-                              {lec.duration}
-                            </span>
-                            <span>•</span>
-                            <span>Uploaded: {lec.date}</span>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                              <span>Educator: <strong className="text-gray-700">{lec.educator}</strong></span>
+                              <span>•</span>
+                              <span className="flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5 text-gray-400" />
+                                {lec.duration}
+                              </span>
+                              <span>•</span>
+                              <span>Uploaded: {lec.date}</span>
+                            </div>
                           </div>
                         </div>
 
@@ -1901,25 +2000,32 @@ function AdminPortalContent() {
                         key={note.id}
                         className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
-                              PDF NOTES
-                            </span>
-                            <span className="text-xs font-semibold text-gray-400">•</span>
-                            <span className="text-xs font-bold text-gray-600">{note.chapter}</span>
-                          </div>
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          {note.thumbnail && (
+                            <div className="w-20 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                              <img src={note.thumbnail} alt={note.title} className="w-full h-full object-cover" />
+                            </div>
+                          )}
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                                PDF NOTES
+                              </span>
+                              <span className="text-xs font-semibold text-gray-400">•</span>
+                              <span className="text-xs font-bold text-gray-600">{note.chapter}</span>
+                            </div>
 
-                          <h3 className="text-base font-bold text-[#1B212D]">
-                            {note.title}
-                          </h3>
+                            <h3 className="text-base font-bold text-[#1B212D] truncate">
+                              {note.title}
+                            </h3>
 
-                          <div className="flex items-center gap-3 text-xs text-gray-500">
-                            <span>File: <strong className="text-gray-700 font-mono">{note.fileName}</strong></span>
-                            <span>•</span>
-                            <span>{note.pages} Pages</span>
-                            <span>•</span>
-                            <span>Uploaded: {note.date}</span>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                              <span>File: <strong className="text-gray-700 font-mono">{note.fileName}</strong></span>
+                              <span>•</span>
+                              <span>{note.pages} Pages</span>
+                              <span>•</span>
+                              <span>Uploaded: {note.date}</span>
+                            </div>
                           </div>
                         </div>
 
@@ -1986,7 +2092,13 @@ function AdminPortalContent() {
                           key={dpp.id}
                           className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-indigo-300 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group"
                         >
-                          <div className="space-y-1.5 flex-1">
+                          <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                            {dpp.thumbnail && (
+                              <div className="w-20 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                                <img src={dpp.thumbnail} alt={dpp.title} className="w-full h-full object-cover" />
+                              </div>
+                            )}
+                            <div className="space-y-1.5 flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="px-2.5 py-0.5 rounded-md bg-[#5A4BDA]/10 text-[#5A4BDA] text-[11px] font-black tracking-wide uppercase">
                                 {dpp.dppNumber}
@@ -2019,6 +2131,7 @@ function AdminPortalContent() {
                                 Interactive CBT Active
                               </span>
                             </div>
+                          </div>
                           </div>
 
                           {/* Action Buttons: Manage Questions, Scheme, Preview, Delete */}
@@ -2131,6 +2244,11 @@ function AdminPortalContent() {
                         className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-indigo-300 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex flex-col justify-between space-y-4 group"
                       >
                         <div>
+                          {test.thumbnail && (
+                            <div className="w-full h-28 rounded-xl overflow-hidden border border-gray-100 mb-3 bg-gray-100">
+                              <img src={test.thumbnail} alt={test.title} className="w-full h-full object-cover" />
+                            </div>
+                          )}
                           <div className="flex items-center justify-between mb-2">
                             <span className={`px-2.5 py-0.5 rounded-[6px] text-[10px] font-black uppercase tracking-wider ${
                               test.type === "FULL_MOCK"
@@ -2290,17 +2408,27 @@ function AdminPortalContent() {
                   >
                     <div>
                       {/* Book Cover Banner */}
-                      <div className={`w-full h-32 rounded-xl bg-gradient-to-br ${book.coverBg} p-3 text-white flex flex-col justify-between mb-3 shadow-2xs`}>
-                        <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
-                          {book.category}
+                      {book.thumbnail ? (
+                        <div className="w-full h-32 rounded-xl overflow-hidden border border-gray-100 mb-3 shadow-2xs relative bg-gray-900">
+                          <img src={book.thumbnail} alt={book.title} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-3 flex flex-col justify-between text-white">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider">{book.category}</span>
+                            <span className="text-[10px] font-mono text-gray-200">{book.questionsCount} Questions</span>
+                          </div>
                         </div>
-                        <div className="font-extrabold text-sm leading-tight">
-                          {book.subject}
+                      ) : (
+                        <div className={`w-full h-32 rounded-xl bg-gradient-to-br ${book.coverBg} p-3 text-white flex flex-col justify-between mb-3 shadow-2xs`}>
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
+                            {book.category}
+                          </div>
+                          <div className="font-extrabold text-sm leading-tight">
+                            {book.subject}
+                          </div>
+                          <div className="text-[10px] font-mono text-gray-200">
+                            {book.questionsCount} Questions
+                          </div>
                         </div>
-                        <div className="text-[10px] font-mono text-gray-200">
-                          {book.questionsCount} Questions
-                        </div>
-                      </div>
+                      )}
 
                       <h3 className="text-sm font-bold text-[#1B212D] line-clamp-2 mb-1">
                         {book.title}
@@ -2863,38 +2991,47 @@ function AdminPortalContent() {
                     key={cls.id}
                     className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        {cls.isLive ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 text-[11px] font-bold flex items-center gap-1.5 border border-red-200 animate-pulse">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                            LIVE NOW
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      {cls.thumbnail && (
+                        <div className="w-24 h-16 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                          <img src={cls.thumbnail} alt={cls.title} className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {cls.isLive ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 text-[11px] font-bold flex items-center gap-1.5 border border-red-200 animate-pulse">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                              LIVE NOW
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200">
+                              UPCOMING
+                            </span>
+                          )}
+                          <span className="text-xs font-bold text-[#5A4BDA]">
+                            {cls.subject}
                           </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200">
-                            UPCOMING
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>Batch-Only: {cls.batch}</span>
                           </span>
-                        )}
-                        <span className="text-xs font-bold text-[#5A4BDA]">
-                          {cls.subject}
-                        </span>
-                        <span className="text-xs text-gray-400">•</span>
-                        <span className="text-xs text-gray-500">{cls.batch}</span>
+                        </div>
+
+                        <h3 className="text-base font-bold text-[#1B212D] truncate">
+                          {cls.title}
+                        </h3>
+
+                        <p className="text-xs text-gray-500">
+                          Educator: <strong className="text-gray-800">{cls.faculty}</strong> | Date: <strong>{cls.date}</strong> | Slot: <strong>{cls.time}</strong>
+                        </p>
                       </div>
-
-                      <h3 className="text-base font-bold text-[#1B212D]">
-                        {cls.title}
-                      </h3>
-
-                      <p className="text-xs text-gray-500">
-                        Educator: <strong className="text-gray-800">{cls.faculty}</strong> | Slot: <strong>{cls.time}</strong>
-                      </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => {
-                          showToast(`Studio Moderator Mode Active for "${cls.title}". Live broadcast controls ready.`);
+                          showToast(`Studio Moderator Mode Active for "${cls.title}". Broadcast restricted to ${cls.batch} enrolled students.`);
                         }}
                         className="px-4 py-2.5 bg-[#5A4BDA] hover:bg-[#4939C8] text-white font-bold text-xs sm:text-sm rounded-xl transition-colors shadow-xs cursor-pointer"
                       >
@@ -2911,6 +3048,26 @@ function AdminPortalContent() {
                         className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs rounded-xl transition-colors cursor-pointer"
                       >
                         {cls.isLive ? "End Stream" : "Go Live"}
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          askConfirmation({
+                            title: "Delete Scheduled Live Class?",
+                            itemName: cls.title,
+                            description: `Remove scheduled live stream "${cls.title}" (${cls.batch})?`,
+                            confirmText: "Yes, Delete Live Class",
+                            isDanger: true,
+                            onConfirm: () => {
+                              setLiveList((prev) => prev.filter((l) => l.id !== cls.id));
+                              showToast(`Live class "${cls.title}" removed`);
+                            },
+                          });
+                        }}
+                        className="p-2.5 text-gray-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition-colors cursor-pointer"
+                        title="Delete Live Class"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -3360,6 +3517,12 @@ function AdminPortalContent() {
                 />
               </div>
 
+              <ThumbnailUploadField
+                label="Lecture Video Thumbnail (Optional)"
+                value={newLecThumbnail}
+                onChange={setNewLecThumbnail}
+              />
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -3442,6 +3605,12 @@ function AdminPortalContent() {
                 />
               </div>
 
+              <ThumbnailUploadField
+                label="Notes Cover Thumbnail (Optional)"
+                value={newNoteThumbnail}
+                onChange={setNewNoteThumbnail}
+              />
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -3513,29 +3682,23 @@ function AdminPortalContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-gray-700 block mb-1">Test Duration (Mins) *</label>
-                  <input
-                    type="number"
-                    value={newDppDuration}
-                    onChange={(e) => setNewDppDuration(e.target.value)}
-                    placeholder="e.g. 20"
-                    className="w-full px-3.5 py-2 border rounded-xl"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-gray-700 block mb-1">Initial Questions *</label>
-                  <input
-                    type="number"
-                    value={newDppQuestions}
-                    onChange={(e) => setNewDppQuestions(e.target.value)}
-                    className="w-full px-3.5 py-2 border rounded-xl"
-                    required
-                  />
-                </div>
+              <div>
+                <label className="font-bold text-gray-700 block mb-1">Test Duration (Mins) *</label>
+                <input
+                  type="number"
+                  value={newDppDuration}
+                  onChange={(e) => setNewDppDuration(e.target.value)}
+                  placeholder="e.g. 20"
+                  className="w-full px-3.5 py-2 border rounded-xl"
+                  required
+                />
               </div>
+
+              <ThumbnailUploadField
+                label="DPP Cover Thumbnail (Optional)"
+                value={newDppThumbnail}
+                onChange={setNewDppThumbnail}
+              />
 
               {/* Marking Scheme Setup */}
               <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
@@ -3638,27 +3801,21 @@ function AdminPortalContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-gray-700 block mb-1">Initial Questions *</label>
-                  <input
-                    type="number"
-                    value={newTestQuestions}
-                    onChange={(e) => setNewTestQuestions(e.target.value)}
-                    className="w-full px-3.5 py-2 border rounded-xl"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-gray-700 block mb-1">Test Subject *</label>
-                  <input
-                    type="text"
-                    value={selectedSubject}
-                    readOnly
-                    className="w-full px-3.5 py-2 border rounded-xl bg-gray-50 text-gray-700"
-                  />
-                </div>
+              <div>
+                <label className="font-bold text-gray-700 block mb-1">Test Subject *</label>
+                <input
+                  type="text"
+                  value={selectedSubject}
+                  readOnly
+                  className="w-full px-3.5 py-2 border rounded-xl bg-gray-50 text-gray-700"
+                />
               </div>
+
+              <ThumbnailUploadField
+                label="Test Series Cover Thumbnail (Optional)"
+                value={newTestThumbnail}
+                onChange={setNewTestThumbnail}
+              />
 
               {/* Marking Scheme Setup */}
               <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-2">
@@ -3760,8 +3917,7 @@ function AdminPortalContent() {
                     <option>Mathematics</option>
                     <option>Science</option>
                     <option>English</option>
-                    <option>SST</option>
-                    <option>Hindi</option>
+                    <option>Social Studies</option>
                   </select>
                 </div>
               </div>
@@ -3789,6 +3945,13 @@ function AdminPortalContent() {
                   />
                 </div>
               </div>
+
+              <ThumbnailUploadField
+                label="Library Book Cover Thumbnail (Optional)"
+                value={newLibThumbnail}
+                onChange={setNewLibThumbnail}
+                aspectRatio="3:4"
+              />
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
@@ -3996,23 +4159,43 @@ function AdminPortalContent() {
                 </div>
 
                 {/* Optional URL quick paste */}
-                <div className="pt-1 flex items-center justify-between text-[11px] text-gray-500">
-                  <span>Banner designed by you will be shown on student batch cards.</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = prompt("Enter banner image URL or path:", newBatchBannerImg);
-                      if (url && url.trim()) {
-                        setNewBatchBannerImg(url.trim());
-                        setBannerUploadFileName("Custom URL Asset");
-                        setBannerUploadFileSize("Remote");
-                        showToast("Banner image URL updated!");
-                      }
-                    }}
-                    className="text-[#5A4BDA] hover:underline font-bold cursor-pointer"
-                  >
-                    Paste URL instead
-                  </button>
+                <div className="pt-1 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-gray-500">
+                    <span>Banner designed by you will be shown on student batch cards.</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowBannerUrlInput((prev) => !prev)}
+                      className="text-[#5A4BDA] hover:underline font-bold cursor-pointer"
+                    >
+                      {showBannerUrlInput ? "Hide URL Field" : "Paste URL instead"}
+                    </button>
+                  </div>
+                  {showBannerUrlInput && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="url"
+                        value={bannerUrlInputVal}
+                        onChange={(e) => setBannerUrlInputVal(e.target.value)}
+                        placeholder="https://example.com/batch-banner.png"
+                        className="flex-1 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (bannerUrlInputVal.trim()) {
+                            setNewBatchBannerImg(bannerUrlInputVal.trim());
+                            setBannerUploadFileName("Custom URL Asset");
+                            setBannerUploadFileSize("Remote");
+                            setShowBannerUrlInput(false);
+                            showToast("Banner image URL updated!");
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-[#5A4BDA] text-white rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -4041,8 +4224,8 @@ function AdminPortalContent() {
                 </div>
               </div>
 
-              {/* Course Validity Date with Auto-Hide Warning */}
-              <div className="space-y-1.5 p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80">
+              {/* Course Validity Date Grid with Auto-Hide Warning */}
+              <div className="space-y-2 p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/80">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-amber-950 block">
                     Course Validity Date *
@@ -4051,39 +4234,20 @@ function AdminPortalContent() {
                     Auto-Hides When Expired
                   </span>
                 </div>
-                <input
-                  type="text"
+                <DateGridPicker
                   value={newBatchValidityDate}
-                  onChange={(e) => setNewBatchValidityDate(e.target.value)}
-                  placeholder="e.g. 31 March 2027"
-                  className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl focus:outline-none font-medium"
-                  required
+                  onChange={setNewBatchValidityDate}
+                  accentColor="amber"
+                  compact={true}
+                  presets={[
+                    { label: "31 March 2027", value: "31 March 2027" },
+                    { label: "30 September 2027", value: "30 September 2027" },
+                    { label: "31 December 2027", value: "31 December 2027" },
+                    { label: "31 March 2028", value: "31 March 2028" },
+                  ]}
                 />
-                {/* Quick Preset Pills */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10px] font-bold text-gray-500">Presets:</span>
-                  {[
-                    "31 March 2027",
-                    "31 March 2028",
-                    "30 September 2027",
-                    "31 December 2027",
-                  ].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setNewBatchValidityDate(preset)}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${
-                        newBatchValidityDate === preset
-                          ? "bg-amber-600 text-white border-amber-600"
-                          : "bg-white text-amber-900 border-amber-200 hover:bg-amber-100"
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
                 <p className="text-[10px] text-amber-800 pt-1 leading-normal">
-                  ⚠ <strong>Automatic Protection:</strong> Jaise hi ye date pass hogi, ye batch automatically student study portal aur website se hat jayega. Admin isse kisi bhi samay renew kar sakta hai.
+                  ⚠ <strong>Automatic Protection:</strong> Once this validity date passes, the batch is automatically hidden from the student study portal and website. Administrators can renew it at any time.
                 </p>
               </div>
 
@@ -4122,12 +4286,41 @@ function AdminPortalContent() {
 
             <form onSubmit={handleCreateLiveClass} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Topic / Title</label>
+                <label className="font-bold text-gray-700 block mb-1">
+                  Target Academic Batch (Enrolled Students Only) *
+                </label>
+                {batchesList.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium">
+                    No active batches created yet. Please create an academic batch first so this live class stays restricted to enrolled students.
+                  </div>
+                ) : (
+                  <select
+                    value={newLiveBatchId || batchesList[0]?.id || ""}
+                    onChange={(e) => {
+                      const bId = e.target.value;
+                      setNewLiveBatchId(bId);
+                      const found = batchesList.find((b) => b.id === bId);
+                      if (found) setNewLiveBatchTitle(found.title);
+                    }}
+                    className="w-full px-3.5 py-2 border rounded-xl bg-white font-semibold text-gray-800"
+                    required
+                  >
+                    {batchesList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title} ({b.grade})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="font-bold text-gray-700 block mb-1">Topic / Title *</label>
                 <input
                   type="text"
                   value={newLiveTitle}
                   onChange={(e) => setNewLiveTitle(e.target.value)}
-                  placeholder="e.g. Physical Instruments Part 2"
+                  placeholder="Enter live class topic title"
                   className="w-full px-3.5 py-2 border rounded-xl"
                   required
                 />
@@ -4141,27 +4334,42 @@ function AdminPortalContent() {
                     onChange={(e) => setNewLiveSubject(e.target.value)}
                     className="w-full px-3.5 py-2 border rounded-xl bg-white"
                   >
-                    <option>Physics</option>
                     <option>Mathematics</option>
+                    <option>Science</option>
+                    <option>English</option>
+                    <option>Social Studies</option>
+                    <option>Physics</option>
                     <option>Chemistry</option>
                     <option>Biology</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Faculty</label>
+                  <label className="font-bold text-gray-700 block mb-1">Faculty *</label>
                   <input
                     type="text"
                     value={newLiveFaculty}
                     onChange={(e) => setNewLiveFaculty(e.target.value)}
-                    placeholder="e.g. Anurag Sir"
+                    placeholder="Faculty name"
                     className="w-full px-3.5 py-2 border rounded-xl"
                     required
                   />
                 </div>
               </div>
 
+              <DateGridPicker
+                label="Live Class Date *"
+                value={newLiveDate}
+                onChange={setNewLiveDate}
+                accentColor="red"
+                compact={true}
+                presets={[
+                  { label: "Today", value: todayLabel },
+                  { label: "Tomorrow", value: tomorrowLabel },
+                ]}
+              />
+
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Time Slot</label>
+                <label className="font-bold text-gray-700 block mb-1">Time Slot *</label>
                 <input
                   type="text"
                   value={newLiveTime}
@@ -4171,6 +4379,12 @@ function AdminPortalContent() {
                   required
                 />
               </div>
+
+              <ThumbnailUploadField
+                label="Live Stream Thumbnail (Optional)"
+                value={newLiveThumbnail}
+                onChange={setNewLiveThumbnail}
+              />
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
@@ -4487,16 +4701,6 @@ Ansh Tutor`;
                   <span>Add Question</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleSeedQuestions}
-                  className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-[#5A4BDA] font-bold text-xs rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Load 5 curriculum questions"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Add 5 Sample Qs</span>
-                </button>
-
                 <a
                   onClick={() => showToast("Previewing inside Admin Studio")}
                   target="_blank"
@@ -4748,7 +4952,7 @@ Ansh Tutor`;
                     <div>
                       <div className="font-bold text-sm text-gray-800">No Questions Added Yet</div>
                       <p className="text-xs text-gray-400 mt-0.5">
-                        Click &quot;Add Question&quot; above to create your first question, or load 5 sample curriculum questions.
+                        Click &quot;Add Question&quot; above to author your own questions, options, and solutions.
                       </p>
                     </div>
                     <div className="flex items-center justify-center gap-2 pt-2">
@@ -4758,13 +4962,6 @@ Ansh Tutor`;
                         className="px-4 py-2 bg-[#5A4BDA] text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
                       >
                         + Add Custom Question
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSeedQuestions}
-                        className="px-4 py-2 bg-white border border-gray-300 text-gray-700 font-bold text-xs rounded-xl hover:bg-gray-50 cursor-pointer"
-                      >
-                        ⚡ Seed 5 Sample Questions
                       </button>
                     </div>
                   </div>
@@ -5255,6 +5452,25 @@ Ansh Tutor`;
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                    <DateGridPicker
+                      label="Scheduled Publish Date *"
+                      value={wizScheduledDate}
+                      onChange={setWizScheduledDate}
+                      compact={true}
+                      presets={[
+                        { label: "Today (Immediate)", value: todayLabel },
+                        { label: "Tomorrow", value: tomorrowLabel },
+                      ]}
+                    />
+
+                    <ThumbnailUploadField
+                      label="Cover Thumbnail (Optional)"
+                      value={wizThumbnail}
+                      onChange={setWizThumbnail}
+                    />
+                  </div>
+
                   <div className="pt-3 flex justify-end">
                     <button
                       type="button"
@@ -5278,15 +5494,6 @@ Ansh Tutor`;
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleWizAutoFill}
-                        className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-[#5A4BDA] font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Auto-Populate 5 Practice Qs</span>
-                      </button>
-
                       <button
                         type="button"
                         onClick={handleWizOpenAddQ}
@@ -5412,6 +5619,17 @@ Ansh Tutor`;
 
                   {/* Questions List */}
                   <div className="space-y-3">
+                    {wizQuestions.length === 0 && !wizIsAddingQ ? (
+                      <div className="p-10 text-center border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50 space-y-3">
+                        <FileCheck className="w-9 h-9 text-gray-300 mx-auto" />
+                        <div>
+                          <div className="font-bold text-sm text-gray-800">No Questions Added Yet</div>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            Click &quot;+ Add Question&quot; above to add custom questions, 4 options, and step-by-step solutions before publishing.
+                          </p>
+                        </div>
+                      </div>
+                    ) : null}
                     {wizQuestions.map((q, idx) => (
                       <div
                         key={q.id || idx}
