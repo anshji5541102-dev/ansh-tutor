@@ -45,28 +45,42 @@ function TestPlayerContent() {
   const [initialDurationSecs, setInitialDurationSecs] = useState<number>(60 * 60);
   const [isLoaded, setIsLoaded] = useState(false);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const hasInitializedTestRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
 
   // Dynamic Assessment Loader (syncs with Supabase API, Admin Tests and DPPs)
   useEffect(() => {
-    const applyFound = (found: any) => {
+    hasInitializedTestRef.current = false;
+    hasSubmittedRef.current = false;
+
+    const applyFound = (found: any, isServerSync = false) => {
       if (!found) return;
       if (found.title) setTestTitle(found.title);
       if (found.subject) setTestSubject(found.subject);
-      if (found.durationMins) {
+      if (found.positiveMarks !== undefined && found.positiveMarks !== null) {
+        setPositiveMarks(Number(found.positiveMarks));
+      }
+      if (found.negativeMarks !== undefined && found.negativeMarks !== null) {
+        setNegativeMarks(Number(found.negativeMarks));
+      }
+
+      if (found.durationMins && (!hasInitializedTestRef.current || !isServerSync)) {
         const secs = Math.max(60, Number(found.durationMins) * 60);
         setInitialDurationSecs(secs);
         setTimeLeft(secs);
       }
-      if (found.positiveMarks !== undefined) setPositiveMarks(Number(found.positiveMarks));
-      if (found.negativeMarks !== undefined) setNegativeMarks(Number(found.negativeMarks));
+
       if (Array.isArray(found.questions) && found.questions.length > 0) {
         setQuestions(found.questions);
-        setQuestionStatuses({
-          [found.questions[0].id]: "not-answered",
-          ...Object.fromEntries(
-            found.questions.slice(1).map((q: any) => [q.id, "not-visited" as QuestionStatus])
-          ),
-        });
+        if (!hasInitializedTestRef.current) {
+          setQuestionStatuses({
+            [found.questions[0].id]: "not-answered",
+            ...Object.fromEntries(
+              found.questions.slice(1).map((q: any) => [q.id, "not-visited" as QuestionStatus])
+            ),
+          });
+          hasInitializedTestRef.current = true;
+        }
       }
     };
 
@@ -101,7 +115,7 @@ function TestPlayerContent() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.test) {
-          applyFound(data.test);
+          applyFound(data.test, true);
         }
       })
       .catch((e) => {
@@ -157,14 +171,22 @@ function TestPlayerContent() {
     };
   }, []);
 
-  // Countdown timer
+  // Stable countdown timer (does not teardown interval every second)
   useEffect(() => {
-    if (timeLeft <= 0) return;
+    if (!isLoaded || questions.length === 0) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [timeLeft]);
+  }, [isLoaded, questions.length]);
+
+  // Auto-submit once countdown hits zero
+  useEffect(() => {
+    if (isLoaded && questions.length > 0 && timeLeft === 0 && !hasSubmittedRef.current) {
+      hasSubmittedRef.current = true;
+      handleFinalSubmit();
+    }
+  });
 
   const formatTimer = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -556,7 +578,6 @@ function TestPlayerContent() {
                 return (
                   <label
                     key={opt.key}
-                    onClick={() => handleSelectOption(opt.key)}
                     className={`flex items-start gap-3 p-3 sm:p-3.5 rounded border cursor-pointer transition-none ${
                       isSelected
                         ? "border-[#0084FF] bg-[#F0F7FF]"

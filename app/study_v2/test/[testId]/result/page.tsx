@@ -24,6 +24,7 @@ function TestResultContent() {
   const testId = (params?.testId as string) || "";
 
   const [resolvedTitle, setResolvedTitle] = useState("Assessment");
+  const [testSubject, setTestSubject] = useState("General");
   const [durationMins, setDurationMins] = useState<number>(0);
   const currentTestTitle = resolvedTitle;
 
@@ -31,6 +32,7 @@ function TestResultContent() {
     const applyTestMeta = (match: any) => {
       if (!match) return;
       if (match.title) setResolvedTitle(match.title);
+      if (match.subject) setTestSubject(match.subject);
       if (match.durationMins) setDurationMins(Number(match.durationMins));
       const qLen = match.questions?.length || match.totalQuestions;
       if (qLen) {
@@ -90,6 +92,8 @@ function TestResultContent() {
           const parsed = JSON.parse(saved);
           if (parsed[testId]) {
             const data = parsed[testId];
+            if (data.testTitle) setResolvedTitle(data.testTitle);
+            if (data.subject) setTestSubject(data.subject);
             setStats((prev) => ({
               ...prev,
               score: data.score ?? prev.score,
@@ -127,7 +131,7 @@ function TestResultContent() {
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-[#1B212D] font-sans flex flex-col selection:bg-[#5A4BDA] selection:text-white pb-16">
       {/* 1. TOP SUBHEADER (< Back & XP 0) */}
-      <div className="bg-white border-b border-gray-200 px-6 sm:px-12 py-3.5 flex items-center justify-between sticky top-0 z-20">
+      <div className="bg-white border-b border-gray-200 px-4 sm:px-12 py-3 flex items-center justify-between sticky top-0 z-20">
         <button
           onClick={() => router.push("/study_v2/study")}
           className="flex items-center gap-1.5 text-gray-800 hover:text-black font-bold text-sm sm:text-base cursor-pointer"
@@ -322,7 +326,7 @@ function TestResultContent() {
               <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
                 <div
                   className="bg-[#0084FF] h-full rounded-full"
-                  style={{ width: `${(stats.skipped / stats.totalQuestions) * 100}%` }}
+                  style={{ width: `${stats.totalQuestions > 0 ? (stats.skipped / stats.totalQuestions) * 100 : 0}%` }}
                 />
               </div>
               <div className="pt-1 flex items-center justify-between text-xs font-semibold text-gray-500">
@@ -413,7 +417,7 @@ function TestResultContent() {
               </thead>
               <tbody className="divide-y divide-gray-100 font-medium text-gray-800">
                 <tr className="hover:bg-gray-50/80 transition-colors">
-                  <td className="py-3.5 px-4 sm:px-6 font-bold text-gray-900">Maths</td>
+                  <td className="py-3.5 px-4 sm:px-6 font-bold text-gray-900">{testSubject}</td>
                   <td className="py-3.5 px-3 sm:px-4 text-center font-bold text-[#0084FF]">{stats.score}</td>
                   <td className="py-3.5 px-3 sm:px-4 text-center text-emerald-600 font-bold">{stats.correct}</td>
                   <td className="py-3.5 px-3 sm:px-4 text-center text-red-500 font-bold">{stats.incorrect}</td>

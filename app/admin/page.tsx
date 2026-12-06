@@ -827,7 +827,7 @@ function AdminPortalContent() {
         grade: wizGrade || DEFAULT_MIGRATED_TEST_GRADE,
         durationMins: Number(wizDuration) || 180,
         positiveMarks: Number(wizPositiveMarks) || 4,
-        negativeMarks: Number(wizNegativeMarks) || 1,
+        negativeMarks: Number.isFinite(Number(wizNegativeMarks)) ? Number(wizNegativeMarks) : 1,
         totalQuestions: wizQuestions.length,
         totalMarks: totalMarks,
         status: "Published",
@@ -1477,8 +1477,11 @@ function AdminPortalContent() {
     e.preventDefault();
     if (!newTestTitle.trim()) return;
 
-    const pos = parseInt(newTestPositiveMarks, 10) || 4;
-    const neg = parseInt(newTestNegativeMarks, 10) || 1;
+    const pos = Number(newTestPositiveMarks) || 4;
+    const neg =
+      newTestNegativeMarks.trim() !== "" && Number.isFinite(Number(newTestNegativeMarks))
+        ? Number(newTestNegativeMarks)
+        : 1;
     const dur = parseInt(newTestDuration, 10) || 90;
 
     const newTest: TestSeriesRecord = {
