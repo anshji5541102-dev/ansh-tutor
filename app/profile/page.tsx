@@ -396,15 +396,14 @@ function ProfileContent() {
                           onChange={handleInputChange}
                           className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 focus:border-[#5A4BDA] focus:ring-1 focus:ring-[#5A4BDA] outline-none"
                         >
+                          <option value="Class 1">Class 1st</option>
+                          <option value="Class 2">Class 2nd</option>
+                          <option value="Class 3">Class 3rd</option>
+                          <option value="Class 4">Class 4th</option>
+                          <option value="Class 5">Class 5th</option>
                           <option value="Class 6">Class 6th</option>
                           <option value="Class 7">Class 7th</option>
                           <option value="Class 8">Class 8th</option>
-                          <option value="Class 9">Class 9th</option>
-                          <option value="Class 10">Class 10th</option>
-                          <option value="Class 11 - JEE">Class 11 (JEE Main & Adv)</option>
-                          <option value="Class 11 - NEET">Class 11 (NEET UG)</option>
-                          <option value="Class 12 - JEE">Class 12 (JEE Main & Adv)</option>
-                          <option value="Class 12 - NEET">Class 12 (NEET UG)</option>
                         </select>
                       </div>
 

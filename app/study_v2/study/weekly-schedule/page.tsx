@@ -158,7 +158,7 @@ function WeeklyScheduleContent() {
     return map;
   }, [liveClasses, viewMonth, viewYear]);
 
-  const subjectsList = ["All", "Mathematics", "Science", "English", "Social Studies", "Physics", "Chemistry", "Biology"];
+  const subjectsList = ["All", "Mathematics", "Science", "Social Science", "Computer", "English"];
 
   const currentClasses = (classesByDay[selectedDay] || []).filter((cls) => {
     if (selectedSubject === "All") return true;

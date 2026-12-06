@@ -1010,7 +1010,7 @@ function AdminPortalContent() {
   };
 
   const [newLiveTitle, setNewLiveTitle] = useState("");
-  const [newLiveSubject, setNewLiveSubject] = useState("Physics");
+  const [newLiveSubject, setNewLiveSubject] = useState("Mathematics");
   const [newLiveFaculty, setNewLiveFaculty] = useState("");
   const [newLiveTime, setNewLiveTime] = useState("");
   const [newLiveDate, setNewLiveDate] = useState("");
@@ -1850,7 +1850,7 @@ function AdminPortalContent() {
 
                 {/* Select Subject Pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {["All", "Mathematics", "Science", "English", "SST"].map((subj) => (
+                  {["All", "Mathematics", "Science", "Social Science", "Computer", "English"].map((subj) => (
                     <button
                       key={subj}
                       onClick={() => setSelectedSubject(subj)}
@@ -3755,7 +3755,7 @@ function AdminPortalContent() {
                   type="text"
                   value={newTestTitle}
                   onChange={(e) => setNewTestTitle(e.target.value)}
-                  placeholder="e.g. JEE Advanced Full Mock Test 2"
+                  placeholder="e.g. Class 8 Annual Mock Test"
                   className="w-full px-3.5 py-2 border rounded-xl"
                   required
                 />
@@ -3895,8 +3895,9 @@ function AdminPortalContent() {
                   >
                     <option>Mathematics</option>
                     <option>Science</option>
+                    <option>Social Science</option>
+                    <option>Computer</option>
                     <option>English</option>
-                    <option>Social Studies</option>
                   </select>
                 </div>
               </div>
@@ -4315,11 +4316,9 @@ function AdminPortalContent() {
                   >
                     <option>Mathematics</option>
                     <option>Science</option>
+                    <option>Social Science</option>
+                    <option>Computer</option>
                     <option>English</option>
-                    <option>Social Studies</option>
-                    <option>Physics</option>
-                    <option>Chemistry</option>
-                    <option>Biology</option>
                   </select>
                 </div>
                 <div>
@@ -4405,7 +4404,7 @@ function AdminPortalContent() {
                   type="text"
                   value={newAnnTitle}
                   onChange={(e) => setNewAnnTitle(e.target.value)}
-                  placeholder="e.g. Schedule Change for Chemistry"
+                  placeholder="e.g. Schedule Change for Science Class"
                   className="w-full px-3.5 py-2 border rounded-xl"
                   required
                 />
@@ -4419,9 +4418,11 @@ function AdminPortalContent() {
                   className="w-full px-3.5 py-2 border rounded-xl bg-white"
                 >
                   <option>All Students</option>
-                  <option>Umang Term II 2027 (Class 8)</option>
-                  <option>Ansh Foundation Master Batch</option>
-                  <option>JEE Prep 2027 Free Series</option>
+                  {batchesList.map((b) => (
+                    <option key={b.id} value={b.title}>
+                      {b.title} ({b.grade})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -5111,13 +5112,17 @@ Ansh Tutor`;
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-gray-800 block mb-1">Subject</label>
-                  <input
-                    type="text"
+                  <select
                     value={setModalSubject}
                     onChange={(e) => setSetModalSubject(e.target.value)}
-                    className="w-full px-3.5 py-2 border border-gray-200 rounded-xl"
-                    required
-                  />
+                    className="w-full px-3.5 py-2 border border-gray-200 rounded-xl bg-white font-medium"
+                  >
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Science">Science</option>
+                    <option value="Social Science">Social Science</option>
+                    <option value="Computer">Computer</option>
+                    <option value="English">English</option>
+                  </select>
                 </div>
                 <div>
                   <label className="font-bold text-gray-800 block mb-1">Duration (Minutes) *</label>
@@ -5176,7 +5181,7 @@ Ansh Tutor`;
                     }}
                     className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 hover:bg-indigo-50 font-bold text-[10px] text-indigo-700 cursor-pointer"
                   >
-                    +4 / -1 (JEE / NEET)
+                    +4 / -1 (Foundation / Olympiad)
                   </button>
                   <button
                     type="button"
@@ -5319,9 +5324,10 @@ Ansh Tutor`;
                         className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl bg-white text-xs font-medium"
                       >
                         <option value="Mathematics">Mathematics</option>
-                        <option value="Science">Science (Physics / Chem / Bio)</option>
+                        <option value="Science">Science</option>
+                        <option value="Social Science">Social Science</option>
+                        <option value="Computer">Computer</option>
                         <option value="English">English</option>
-                        <option value="Social Studies">Social Studies</option>
                       </select>
                     </div>
 
@@ -5406,7 +5412,7 @@ Ansh Tutor`;
                         }}
                         className="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 font-bold text-xs text-indigo-700 cursor-pointer"
                       >
-                        +4 / -1 (JEE / NEET)
+                        +4 / -1 (Foundation / Olympiad)
                       </button>
                       <button
                         type="button"

@@ -62,11 +62,12 @@ export default function BookSessionPage() {
   ]
 
   const subjects = [
-    'Complete School Syllabus',
+    'Complete School Syllabus (Classes 1-8)',
     'Mathematics Concept Drill',
-    'Science & Physics/Chemistry Basics',
+    'Science & Practical Understanding',
+    'Social Science (History, Geography & Civics)',
+    'Computer & Coding Foundations',
     'English Grammar & Communication',
-    'Olympiad & Competitive Foundation',
   ]
 
   const handleSubmit = (e: React.FormEvent) => {

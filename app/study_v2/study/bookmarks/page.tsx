@@ -113,7 +113,7 @@ function BookmarksContent() {
 
           {/* Subject Filter Pills */}
           <div className="flex items-center gap-2 mb-6 max-w-5xl overflow-x-auto pb-1">
-            {["All", "Physics", "Chemistry", "Mathematics"].map((sub) => (
+            {["All", "Mathematics", "Science", "Social Science", "Computer", "English"].map((sub) => (
               <button
                 key={sub}
                 onClick={() => setSelectedSubject(sub)}

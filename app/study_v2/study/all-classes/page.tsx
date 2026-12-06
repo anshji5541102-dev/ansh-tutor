@@ -39,7 +39,7 @@ export default function AllClassesPage() {
       try {
         const purchases = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
         if (Array.isArray(purchases) && purchases.length > 0) {
-          // If student has enrolled batches, provide standard core curriculum subjects
+          // If student has enrolled batches, provide core Classes 1-8 subjects
           setSubjects([
             {
               id: 'mathematics',
@@ -61,7 +61,29 @@ export default function AllClassesPage() {
               chaptersCount: 16,
               lecturesCount: 0,
               dppCount: 0,
-              chapters: ['Crop Production & Management', 'Microorganisms: Friend and Foe', 'Coal and Petroleum', 'Combustion and Flame'],
+              chapters: ['Crop Production & Management', 'Microorganisms: Friend and Foe', 'Coal and Petroleum', 'Force, Pressure & Light'],
+            },
+            {
+              id: 'social-science',
+              code: 'Ss',
+              name: 'Social Science',
+              colorBg: 'bg-[#EFF6FF]',
+              colorText: 'text-[#2563EB]',
+              chaptersCount: 14,
+              lecturesCount: 0,
+              dppCount: 0,
+              chapters: ['History', 'Geography', 'Civics & Social Life'],
+            },
+            {
+              id: 'computer',
+              code: 'Co',
+              name: 'Computer',
+              colorBg: 'bg-[#EFF6FF]',
+              colorText: 'text-[#2563EB]',
+              chaptersCount: 10,
+              lecturesCount: 0,
+              dppCount: 0,
+              chapters: ['Computer Fundamentals', 'Office Productivity & Spreadsheets', 'Coding & Logic Basics', 'Internet & Cyber Safety'],
             },
             {
               id: 'english',
@@ -73,17 +95,6 @@ export default function AllClassesPage() {
               lecturesCount: 0,
               dppCount: 0,
               chapters: ['Literature & Comprehension', 'Grammar Mastery & Writing Skills'],
-            },
-            {
-              id: 'sst',
-              code: 'Ss',
-              name: 'Social Studies (SST)',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 14,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['History', 'Geography', 'Civics & Political Science'],
             },
           ])
         } else {

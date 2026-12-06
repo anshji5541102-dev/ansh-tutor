@@ -26,8 +26,10 @@ import {
 const subjectMeta: Record<string, { title: string; short: string; code: string }> = {
   mathematics: { title: 'Mathematics', short: 'Maths', code: 'Ma' },
   science: { title: 'Science', short: 'Science', code: 'Sc' },
+  'social-science': { title: 'Social Science', short: 'Social Science', code: 'Ss' },
+  computer: { title: 'Computer', short: 'Computer', code: 'Co' },
   english: { title: 'English', short: 'English', code: 'En' },
-  sst: { title: 'SST', short: 'SST', code: 'Ss' },
+  sst: { title: 'Social Science', short: 'Social Science', code: 'Ss' },
   'most-important': { title: 'Most Important Topics', short: 'Important', code: 'Mo' },
 }
 
@@ -64,9 +66,17 @@ function SubjectDetailContent() {
         const storedDpp = JSON.parse(localStorage.getItem('ansh_admin_dpps') || '[]')
         const storedNotes = JSON.parse(localStorage.getItem('ansh_admin_notes') || '[]')
 
-        setLecturesList(Array.isArray(storedLec) ? storedLec.filter((l: any) => !l.subject || l.subject.toLowerCase() === subjectKey) : [])
-        setDppsList(Array.isArray(storedDpp) ? storedDpp.filter((d: any) => !d.subject || d.subject.toLowerCase() === subjectKey) : [])
-        setNotesList(Array.isArray(storedNotes) ? storedNotes.filter((n: any) => !n.subject || n.subject.toLowerCase() === subjectKey) : [])
+        const matchesSubject = (subj?: string) => {
+          if (!subj) return true
+          const slug = subj.toLowerCase().trim().replace(/\s+/g, '-')
+          if (slug === subjectKey) return true
+          if (subjectKey === 'social-science' && (slug === 'sst' || slug === 'social-studies')) return true
+          return subj.toLowerCase().trim() === currentSubject.title.toLowerCase()
+        }
+
+        setLecturesList(Array.isArray(storedLec) ? storedLec.filter((l: any) => matchesSubject(l.subject)) : [])
+        setDppsList(Array.isArray(storedDpp) ? storedDpp.filter((d: any) => matchesSubject(d.subject)) : [])
+        setNotesList(Array.isArray(storedNotes) ? storedNotes.filter((n: any) => matchesSubject(n.subject)) : [])
       } catch {
         setLecturesList([])
         setDppsList([])

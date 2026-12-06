@@ -129,7 +129,7 @@ function RecentLearningContent() {
 
                 {batchDropdownOpen && (
                   <div className="absolute top-10 left-0 z-30 w-52 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 animate-in fade-in">
-                    {["All Batches", "JEE Prep 2027", "Class 8 Foundation"].map(
+                    {["All Batches", "Class 8", "Class 7", "Class 6", "Class 5", "Class 4", "Class 3", "Class 2", "Class 1"].map(
                       (b) => (
                         <button
                           key={b}
