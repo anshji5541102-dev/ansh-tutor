@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import StudyHeader from '@/components/study/StudyHeader'
 import StudySidebar from '@/components/study/StudySidebar'
 import TestCarousel from '@/components/study/TestCarousel'
+import { TEST_CLASS_OPTIONS, mergeTestLists, normalizeTestList } from '@/lib/tests-store'
 import {
   Search,
   ChevronDown,
@@ -16,28 +17,54 @@ export default function TestSeriesPage() {
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedGrade, setSelectedGrade] = useState('All Classes')
   const [selectedType, setSelectedType] = useState('All')
   const [selectedMode, setSelectedMode] = useState('All')
+  const [gradeDropdownOpen, setGradeDropdownOpen] = useState(false)
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false)
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false)
   const [testsList, setTestsList] = useState<any[]>([])
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
+    let localTests: any[] = []
+    if (typeof window !== 'undefined') {
       try {
-        const stored = JSON.parse(localStorage.getItem("ansh_admin_tests") || "[]")
-        setTestsList(Array.isArray(stored) ? stored : [])
+        const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
+        localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
+        const publishedLocal = localTests.filter((t) => (t.status || 'Published') === 'Published')
+        if (publishedLocal.length > 0) {
+          setTestsList(publishedLocal)
+        }
       } catch {
-        setTestsList([])
+        localTests = []
       }
     }
+
+    fetch('/api/tests', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
+        const merged = mergeTestLists(serverTests, localTests).filter(
+          (t: any) => (t.status || 'Published') === 'Published'
+        )
+        setTestsList(merged)
+        if (typeof window !== 'undefined' && merged.length > 0) {
+          try {
+            localStorage.setItem('ansh_admin_tests', JSON.stringify(merged))
+          } catch {}
+        }
+      })
+      .catch(() => {})
   }, [])
 
   const filteredTests = testsList.filter((t) => {
     const matchesSearch =
       searchQuery.trim().length < 3 ||
       (t.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (t.subject || '').toLowerCase().includes(searchQuery.toLowerCase())
+      (t.subject || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.grade || '').toLowerCase().includes(searchQuery.toLowerCase())
+    const matchesGrade =
+      selectedGrade === 'All Classes' || (t.grade || 'Class 2') === selectedGrade
     const matchesType =
       selectedType === 'All' ||
       (selectedType === 'Full Syllabus' && t.type === 'FULL_MOCK') ||
@@ -45,7 +72,7 @@ export default function TestSeriesPage() {
       (selectedType === 'Mock Test' && (t.type === 'FULL_MOCK' || t.type === 'DPP_QUIZ'))
     const matchesMode =
       selectedMode === 'All' || !t.examMode || t.examMode === selectedMode
-    return matchesSearch && matchesType && matchesMode
+    return matchesSearch && matchesGrade && matchesType && matchesMode
   })
 
   return (
@@ -118,12 +145,46 @@ export default function TestSeriesPage() {
 
               {/* Filter Pills */}
               <div className="flex items-center gap-2.5 flex-wrap">
-                
+                {/* Class Filter */}
+                <div className="relative">
+                  <button
+                    onClick={() => {
+                      setGradeDropdownOpen(!gradeDropdownOpen)
+                      setTypeDropdownOpen(false)
+                      setModeDropdownOpen(false)
+                    }}
+                    className="border border-[#D1D5DB] hover:border-gray-400 bg-white rounded-full px-4 py-1.5 text-xs font-semibold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>Class: {selectedGrade}</span>
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
+                  </button>
+
+                  {gradeDropdownOpen && (
+                    <div className="absolute right-0 mt-1.5 w-40 bg-white rounded-xl shadow-lg border border-gray-100 py-1.5 z-20 text-xs max-h-64 overflow-y-auto">
+                      {['All Classes', ...TEST_CLASS_OPTIONS].map((g) => (
+                        <button
+                          key={g}
+                          onClick={() => {
+                            setSelectedGrade(g)
+                            setGradeDropdownOpen(false)
+                          }}
+                          className={`w-full text-left px-3.5 py-1.5 hover:bg-gray-50 font-medium transition-colors ${
+                            selectedGrade === g ? 'text-[#5A4BDA] font-bold bg-indigo-50/60' : 'text-gray-700'
+                          }`}
+                        >
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Type Filter */}
                 <div className="relative">
                   <button
                     onClick={() => {
                       setTypeDropdownOpen(!typeDropdownOpen)
+                      setGradeDropdownOpen(false)
                       setModeDropdownOpen(false)
                     }}
                     className="border border-[#D1D5DB] hover:border-gray-400 bg-white rounded-full px-4 py-1.5 text-xs font-semibold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -155,6 +216,7 @@ export default function TestSeriesPage() {
                   <button
                     onClick={() => {
                       setModeDropdownOpen(!modeDropdownOpen)
+                      setGradeDropdownOpen(false)
                       setTypeDropdownOpen(false)
                     }}
                     className="border border-[#D1D5DB] hover:border-gray-400 bg-white rounded-full px-4 py-1.5 text-xs font-semibold text-gray-700 flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -184,6 +246,7 @@ export default function TestSeriesPage() {
                 {/* Filters Pill */}
                 <button
                   onClick={() => {
+                    setSelectedGrade('All Classes')
                     setSelectedType('All')
                     setSelectedMode('All')
                   }}

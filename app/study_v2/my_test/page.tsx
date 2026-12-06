@@ -21,16 +21,34 @@ export default function MyTestPage() {
   const [activeSubTab, setActiveSubTab] = useState<'attempted' | 'upcoming' | 'missed'>('attempted')
   const [searchQuery, setSearchQuery] = useState('')
   const [attemptedList, setAttemptedList] = useState<any[]>([])
+  const [upcomingList, setUpcomingList] = useState<any[]>([])
 
   React.useEffect(() => {
+    let localTests: any[] = []
     if (typeof window !== "undefined") {
       try {
-        const stored = JSON.parse(localStorage.getItem("ansh_test_attempts") || "[]")
-        setAttemptedList(Array.isArray(stored) ? stored : [])
+        const storedAttempts = JSON.parse(localStorage.getItem("ansh_test_attempts") || "[]")
+        setAttemptedList(Array.isArray(storedAttempts) ? storedAttempts : [])
+
+        const storedTests = JSON.parse(localStorage.getItem("ansh_admin_tests") || "[]")
+        localTests = Array.isArray(storedTests) ? storedTests : []
+        setUpcomingList(localTests.filter((t) => (t.status || "Published") === "Published"))
       } catch {
         setAttemptedList([])
       }
     }
+
+    fetch('/api/tests', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const serverTests = Array.isArray(data?.tests) ? data.tests : []
+        const byId = new Map<string, any>()
+        for (const t of localTests) byId.set(t.id, t)
+        for (const t of serverTests) byId.set(t.id, t)
+        const published = Array.from(byId.values()).filter((t) => (t.status || "Published") === "Published")
+        setUpcomingList(published)
+      })
+      .catch(() => {})
   }, [])
 
   return (
@@ -95,7 +113,7 @@ export default function MyTestPage() {
                       : 'text-gray-500 hover:text-gray-900'
                   }`}
                 >
-                  Upcoming (0)
+                  Upcoming ({upcomingList.length})
                   {activeSubTab === 'upcoming' && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#5A4BDA] rounded-full" />
                   )}
@@ -200,8 +218,14 @@ export default function MyTestPage() {
             )}
 
             {activeSubTab === 'upcoming' && (
-              <div className="mt-7 text-center py-12 text-xs text-gray-400">
-                No upcoming scheduled tests right now.
+              <div className="mt-7">
+                {upcomingList.length > 0 ? (
+                  <TestCarousel tests={upcomingList} />
+                ) : (
+                  <div className="text-center py-12 text-xs text-gray-400">
+                    No upcoming scheduled tests right now.
+                  </div>
+                )}
               </div>
             )}
 

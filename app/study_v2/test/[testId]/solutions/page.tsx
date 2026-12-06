@@ -37,28 +37,44 @@ function TestSolutionsContent() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const rawTests = localStorage.getItem("ansh_admin_tests");
-      const rawDpps = localStorage.getItem("ansh_admin_dpps");
-      let found: any = null;
-      if (rawTests) {
-        const tests = JSON.parse(rawTests);
-        found = tests.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId);
+    const applyFound = (found: any) => {
+      if (!found) return;
+      if (found.title) setTestTitle(found.title);
+      if (Array.isArray(found.questions) && found.questions.length > 0) {
+        setQuestions(found.questions);
       }
-      if (!found && rawDpps) {
-        const dpps = JSON.parse(rawDpps);
-        found = dpps.find((d: any) => d.id === testId || d.dppNumber?.toLowerCase().replace(/\s+/g, "-") === testId);
-      }
-      if (found) {
-        if (found.title) setTestTitle(found.title);
-        if (Array.isArray(found.questions) && found.questions.length > 0) {
-          setQuestions(found.questions);
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        const rawTests = localStorage.getItem("ansh_admin_tests");
+        const rawDpps = localStorage.getItem("ansh_admin_dpps");
+        let found: any = null;
+        if (rawTests) {
+          const tests = JSON.parse(rawTests);
+          found = Array.isArray(tests)
+            ? tests.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId)
+            : null;
         }
-      }
-    } catch (e) {} finally {
-      setIsLoaded(true);
+        if (!found && rawDpps) {
+          const dpps = JSON.parse(rawDpps);
+          found = Array.isArray(dpps)
+            ? dpps.find((d: any) => d.id === testId || d.dppNumber?.toLowerCase().replace(/\s+/g, "-") === testId)
+            : null;
+        }
+        if (found) applyFound(found);
+      } catch {}
     }
+
+    fetch(`/api/tests?id=${encodeURIComponent(testId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.test) applyFound(data.test);
+      })
+      .catch(() => {})
+      .finally(() => {
+        setIsLoaded(true);
+      });
   }, [testId]);
 
   const currentTestTitle = testTitle;

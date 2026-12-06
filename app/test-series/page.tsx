@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import { TEST_CLASS_OPTIONS, mergeTestLists, normalizeTestList } from '@/lib/tests-store'
 import {
   FileCheck,
   Sparkles,
@@ -18,7 +19,34 @@ import {
 } from 'lucide-react'
 
 export default function TestSeriesPage() {
-  const [selectedGrade, setSelectedGrade] = useState('Class 8')
+  const [selectedGrade, setSelectedGrade] = useState('All Classes')
+  const [liveTests, setLiveTests] = useState<any[]>([])
+
+  useEffect(() => {
+    let localTests: any[] = []
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
+        localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
+        const pub = localTests.filter((t: any) => (t.status || 'Published') === 'Published')
+        if (pub.length > 0) setLiveTests(pub)
+      } catch {}
+    }
+    fetch('/api/tests', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
+        const merged = mergeTestLists(serverTests, localTests).filter(
+          (t: any) => (t.status || 'Published') === 'Published'
+        )
+        setLiveTests(merged)
+      })
+      .catch(() => {})
+  }, [])
+
+  const visibleLiveTests = liveTests.filter(
+    (t) => selectedGrade === 'All Classes' || (t.grade || 'Class 2') === selectedGrade
+  )
 
   const testPacks = [
     {
@@ -102,6 +130,84 @@ export default function TestSeriesPage() {
               <div className="text-xs text-gray-500 font-semibold">{s.label}</div>
             </div>
           ))}
+        </div>
+
+        {/* Live Published CBT Tests Section */}
+        <div className="mb-14 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold text-gray-950 tracking-tight">
+                Live Published Tests ({visibleLiveTests.length})
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Tests scheduled and published from the Admin Portal appear here immediately by Class.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {['All Classes', ...TEST_CLASS_OPTIONS].map((cls) => (
+                <button
+                  key={cls}
+                  type="button"
+                  onClick={() => setSelectedGrade(cls)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    selectedGrade === cls
+                      ? 'bg-[#5a4bda] text-white shadow-xs'
+                      : 'bg-white border border-gray-200 text-gray-700 hover:border-indigo-300'
+                  }`}
+                >
+                  {cls}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visibleLiveTests.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {visibleLiveTests.map((t) => {
+                const qCount = t.questions?.length || t.totalQuestions || 0
+                const totalMarks = t.totalMarks || qCount * (t.positiveMarks || 4)
+                return (
+                  <div
+                    key={t.id}
+                    className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-purple-50 text-[#5a4bda] text-[10px] font-black uppercase tracking-wider">
+                            {(t.type || 'CBT_TEST').replace(/_/g, ' ')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-[#5a4bda] border border-indigo-200 text-[10px] font-bold">
+                            {t.grade || 'Class 2'}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-gray-500">{t.subject}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-gray-900 leading-snug">{t.title}</h3>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 font-medium mt-3">
+                        <span>{qCount} Questions</span>
+                        <span>•</span>
+                        <span>{totalMarks} Marks</span>
+                        <span>•</span>
+                        <span>{t.durationMins || 60} Mins</span>
+                      </div>
+                    </div>
+                    <Link
+                      href={`/study_v2/test/${t.id}/instructions`}
+                      className="w-full py-2.5 rounded-xl bg-[#5a4bda] hover:bg-[#4a3bc7] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>Attempt Now</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-xs text-gray-500">
+              No live published tests found for <strong>{selectedGrade}</strong> right now. Switch to <strong>All Classes</strong> or open the Student Portal to browse all assessments.
+            </div>
+          )}
         </div>
 
         {/* Test Packages Grid */}

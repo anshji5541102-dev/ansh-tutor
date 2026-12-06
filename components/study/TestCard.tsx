@@ -8,6 +8,7 @@ export interface TestCardProps {
   id: string;
   title: string;
   subject?: string;
+  grade?: string;
   type?: string;
   questionsCount?: number;
   totalQuestions?: number;
@@ -25,6 +26,7 @@ export default function TestCard({
   id,
   title,
   subject,
+  grade,
   type,
   questionsCount,
   totalQuestions,
@@ -57,12 +59,17 @@ export default function TestCard({
   return (
     <div className="w-[300px] sm:w-[320px] bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)] flex flex-col justify-between shrink-0">
       <div>
-        {/* Clean Exam Type & Subject Pills (No Thumbnail) */}
-        {(type || subject) && (
+        {/* Clean Exam Type, Class & Subject Pills (No Thumbnail) */}
+        {(type || subject || grade) && (
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="px-2 py-0.5 rounded-[5px] bg-[#F0EEFF] text-[#5A4BDA] text-[10px] font-bold uppercase tracking-wider">
-              {type ? type.replace(/_/g, " ") : "CBT TEST"}
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#F0EEFF] text-[#5A4BDA] text-[10px] font-bold uppercase tracking-wider">
+                {type ? type.replace(/_/g, " ") : "CBT TEST"}
+              </span>
+              <span className="px-2 py-0.5 rounded-[5px] bg-indigo-50 text-[#5A4BDA] border border-indigo-200/80 text-[10px] font-bold">
+                {grade || "Class 2"}
+              </span>
+            </div>
             {subject && (
               <span className="text-[11px] font-semibold text-gray-500 truncate">
                 {subject}

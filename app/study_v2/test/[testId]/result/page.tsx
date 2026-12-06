@@ -33,9 +33,32 @@ function TestResultContent() {
     "dpp-1": "Relations and Functions (i)",
   };
 
-  const currentTestTitle =
+  const [resolvedTitle, setResolvedTitle] = useState(
     testTitleMap[testId] ||
-    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+  const currentTestTitle = resolvedTitle;
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const rawTests = localStorage.getItem("ansh_admin_tests");
+        if (rawTests) {
+          const parsed = JSON.parse(rawTests);
+          const match = Array.isArray(parsed)
+            ? parsed.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId)
+            : null;
+          if (match?.title) setResolvedTitle(match.title);
+        }
+      } catch {}
+    }
+    fetch(`/api/tests?id=${encodeURIComponent(testId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.test?.title) setResolvedTitle(data.test.title);
+      })
+      .catch(() => {});
+  }, [testId]);
 
   // Dynamic or simulated test performance
   const [stats, setStats] = useState({

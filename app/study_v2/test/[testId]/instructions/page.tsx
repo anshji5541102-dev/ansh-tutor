@@ -13,6 +13,70 @@ function TestInstructionsContent() {
   const [language, setLanguage] = useState<'English'>('English')
   const [declarationChecked, setDeclarationChecked] = useState(false)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
+  const [testMeta, setTestMeta] = useState<{
+    title?: string
+    grade?: string
+    subject?: string
+    durationMins: number
+    totalQuestions: number
+    totalMarks: number
+    positiveMarks: number
+    negativeMarks: number
+  }>({
+    durationMins: 60,
+    totalQuestions: 25,
+    totalMarks: 100,
+    positiveMarks: 4,
+    negativeMarks: 1,
+  })
+
+  React.useEffect(() => {
+    const applyFound = (found: any) => {
+      if (!found) return
+      const qCount = found.questions?.length || found.totalQuestions || found.questionsCount || 25
+      const pos = found.positiveMarks !== undefined ? Number(found.positiveMarks) : 4
+      const neg = found.negativeMarks !== undefined ? Number(found.negativeMarks) : 1
+      const totalMarks = found.totalMarks ?? qCount * pos
+      setTestMeta({
+        title: found.title,
+        grade: found.grade || 'Class 2',
+        subject: found.subject,
+        durationMins: Number(found.durationMins) || 60,
+        totalQuestions: qCount,
+        totalMarks,
+        positiveMarks: pos,
+        negativeMarks: neg,
+      })
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        const rawTests = localStorage.getItem('ansh_admin_tests')
+        const rawDpps = localStorage.getItem('ansh_admin_dpps')
+        let found: any = null
+        if (rawTests) {
+          const tests = JSON.parse(rawTests)
+          found = Array.isArray(tests)
+            ? tests.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, '-') === testId)
+            : null
+        }
+        if (!found && rawDpps) {
+          const dpps = JSON.parse(rawDpps)
+          found = Array.isArray(dpps)
+            ? dpps.find((d: any) => d.id === testId || d.dppNumber?.toLowerCase().replace(/\s+/g, '-') === testId)
+            : null
+        }
+        if (found) applyFound(found)
+      } catch {}
+    }
+
+    fetch(`/api/tests?id=${encodeURIComponent(testId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.test) applyFound(data.test)
+      })
+      .catch(() => {})
+  }, [testId])
 
   const handleStartTest = () => {
     if (!declarationChecked) return
@@ -81,22 +145,29 @@ function TestInstructionsContent() {
         {/* -------------------------------------------------------- */}
         {step === 1 ? (
           <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 sm:p-10 shadow-2xs space-y-6">
-            <h2 className="text-sm sm:text-[15px] font-bold text-[#1B212D]">
-              Please read the instructions carefully
-            </h2>
+            <div>
+              <h2 className="text-sm sm:text-[15px] font-bold text-[#1B212D]">
+                Please read the instructions carefully
+              </h2>
+              {testMeta.title && (
+                <p className="text-xs text-[#5A4BDA] font-bold mt-1">
+                  {testMeta.title} {testMeta.grade ? `• ${testMeta.grade}` : ''} {testMeta.subject ? `• ${testMeta.subject}` : ''}
+                </p>
+              )}
+            </div>
 
             <ol className="list-decimal list-outside pl-5 space-y-3.5 text-xs sm:text-[13.5px] leading-relaxed text-gray-700">
               <li>
-                Total duration of Test is <span className="font-bold text-gray-900">60 min</span>.
+                Total duration of Test is <span className="font-bold text-gray-900">{testMeta.durationMins} min</span>.
               </li>
               <li>
-                The test consists of <span className="font-bold text-gray-900">25 questions</span>. The maximum marks are <span className="font-bold text-gray-900">100</span>.
+                The test consists of <span className="font-bold text-gray-900">{testMeta.totalQuestions} questions</span>. The maximum marks are <span className="font-bold text-gray-900">{testMeta.totalMarks}</span>.
               </li>
               <li>
                 There is only one correct response for each objective type question.
               </li>
               <li>
-                Each correct answer will give <span className="font-bold text-gray-900">4 marks</span> while <span className="font-bold text-gray-900">1 Mark</span> will be deducted for a wrong response for both the Objective and integer type Questions.
+                Each correct answer will give <span className="font-bold text-gray-900">{testMeta.positiveMarks} marks</span> while <span className="font-bold text-gray-900">{testMeta.negativeMarks} Mark</span> will be deducted for a wrong response for both the Objective and integer type Questions.
               </li>
             </ol>
           </div>

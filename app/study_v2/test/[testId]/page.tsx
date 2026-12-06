@@ -41,41 +41,65 @@ function TestPlayerContent() {
   const [negativeMarks, setNegativeMarks] = useState<number>(1);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Dynamic Assessment Loader (syncs with Admin Tests and DPPs)
+  // Dynamic Assessment Loader (syncs with Supabase API, Admin Tests and DPPs)
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const rawTests = localStorage.getItem("ansh_admin_tests");
-      const rawDpps = localStorage.getItem("ansh_admin_dpps");
-      let found: any = null;
-      if (rawTests) {
-        const tests = JSON.parse(rawTests);
-        found = tests.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId);
+    const applyFound = (found: any) => {
+      if (!found) return;
+      if (found.title) setTestTitle(found.title);
+      if (found.durationMins) setTimeLeft(Number(found.durationMins) * 60);
+      if (found.positiveMarks !== undefined) setPositiveMarks(Number(found.positiveMarks));
+      if (found.negativeMarks !== undefined) setNegativeMarks(Number(found.negativeMarks));
+      if (Array.isArray(found.questions) && found.questions.length > 0) {
+        setQuestions(found.questions);
+        setQuestionStatuses({
+          [found.questions[0].id]: "not-answered",
+          ...Object.fromEntries(
+            found.questions.slice(1).map((q: any) => [q.id, "not-visited" as QuestionStatus])
+          ),
+        });
       }
-      if (!found && rawDpps) {
-        const dpps = JSON.parse(rawDpps);
-        found = dpps.find((d: any) => d.id === testId || d.dppNumber?.toLowerCase().replace(/\s+/g, "-") === testId);
-      }
-      if (found) {
-        if (found.title) setTestTitle(found.title);
-        if (found.durationMins) setTimeLeft(found.durationMins * 60);
-        if (found.positiveMarks) setPositiveMarks(Number(found.positiveMarks));
-        if (found.negativeMarks !== undefined) setNegativeMarks(Number(found.negativeMarks));
-        if (Array.isArray(found.questions) && found.questions.length > 0) {
-          setQuestions(found.questions);
-          setQuestionStatuses({
-            [found.questions[0].id]: "not-answered",
-            ...Object.fromEntries(
-              found.questions.slice(1).map((q: any) => [q.id, "not-visited" as QuestionStatus])
-            ),
-          });
+    };
+
+    let foundLocally = false;
+    if (typeof window !== "undefined") {
+      try {
+        const rawTests = localStorage.getItem("ansh_admin_tests");
+        const rawDpps = localStorage.getItem("ansh_admin_dpps");
+        let found: any = null;
+        if (rawTests) {
+          const tests = JSON.parse(rawTests);
+          found = Array.isArray(tests)
+            ? tests.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId)
+            : null;
         }
+        if (!found && rawDpps) {
+          const dpps = JSON.parse(rawDpps);
+          found = Array.isArray(dpps)
+            ? dpps.find((d: any) => d.id === testId || d.dppNumber?.toLowerCase().replace(/\s+/g, "-") === testId)
+            : null;
+        }
+        if (found) {
+          applyFound(found);
+          foundLocally = true;
+        }
+      } catch (e) {
+        console.error("Failed to load local test:", e);
       }
-    } catch (e) {
-      console.error("Failed to load custom test:", e);
-    } finally {
-      setIsLoaded(true);
     }
+
+    fetch(`/api/tests?id=${encodeURIComponent(testId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.test) {
+          applyFound(data.test);
+        }
+      })
+      .catch((e) => {
+        if (!foundLocally) console.error("Failed to fetch remote test:", e);
+      })
+      .finally(() => {
+        setIsLoaded(true);
+      });
   }, [testId]);
 
   const [currentIdx, setCurrentIdx] = useState(0);

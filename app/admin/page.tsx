@@ -9,6 +9,12 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import AdminSidebar, { AdminTab } from "@/components/admin/AdminSidebar";
 import { isBatchValid, getDaysRemaining } from "@/lib/batchValidity";
 import { QuestionItem } from "@/lib/test-data";
+import {
+  TEST_CLASS_OPTIONS,
+  DEFAULT_MIGRATED_TEST_GRADE,
+  normalizeTestList,
+  mergeTestLists,
+} from "@/lib/tests-store";
 import DateGridPicker, { formatDateLong } from "@/components/ui/DateGridPicker";
 import {
   LayoutDashboard,
@@ -140,6 +146,7 @@ interface TestSeriesRecord {
   title: string;
   type: "FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ";
   subject: string;
+  grade?: string;
   durationMins: number;
   totalMarks: number;
   totalQuestions: number;
@@ -370,11 +377,24 @@ function AdminPortalContent() {
   } | null>(null);
   const [setModalTitle, setSetModalTitle] = useState("");
   const [setModalSubject, setSetModalSubject] = useState("Mathematics");
+  const [setModalGrade, setSetModalGrade] = useState(DEFAULT_MIGRATED_TEST_GRADE);
   const [setModalChapter, setSetModalChapter] = useState("Chapter 01");
   const [setModalDuration, setSetModalDuration] = useState<number>(20);
   const [setModalPositiveMarks, setSetModalPositiveMarks] = useState<number>(4);
   const [setModalNegativeMarks, setSetModalNegativeMarks] = useState<number>(1);
   const [setModalStatus, setSetModalStatus] = useState<"Published" | "Draft">("Published");
+
+  const syncTestsToServer = async (list: TestSeriesRecord[]) => {
+    try {
+      await fetch("/api/tests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tests: list }),
+      });
+    } catch (err) {
+      console.error("Failed to sync tests to server:", err);
+    }
+  };
 
   // Create Modal Extra Fields for Marking Scheme
   const [newDppDuration, setNewDppDuration] = useState("20");
@@ -497,7 +517,11 @@ function AdminPortalContent() {
     setActiveAssessment({ type: activeAssessment.type, item: updatedItem });
 
     if (activeAssessment.type === "test") {
-      setTestSeriesList((prev) => prev.map((t) => (t.id === updatedItem.id ? updatedItem : t)));
+      setTestSeriesList((prev) => {
+        const next = prev.map((t) => (t.id === updatedItem.id ? updatedItem : t));
+        void syncTestsToServer(next);
+        return next;
+      });
     } else {
       setDppsList((prev) => prev.map((d) => (d.id === updatedItem.id ? updatedItem : d)));
     }
@@ -525,7 +549,11 @@ function AdminPortalContent() {
     setActiveAssessment({ type: activeAssessment.type, item: updatedItem });
 
     if (activeAssessment.type === "test") {
-      setTestSeriesList((prev) => prev.map((t) => (t.id === updatedItem.id ? updatedItem : t)));
+      setTestSeriesList((prev) => {
+        const next = prev.map((t) => (t.id === updatedItem.id ? updatedItem : t));
+        void syncTestsToServer(next);
+        return next;
+      });
     } else {
       setDppsList((prev) => prev.map((d) => (d.id === updatedItem.id ? updatedItem : d)));
     }
@@ -537,6 +565,7 @@ function AdminPortalContent() {
     setEditingAssessment({ type, item });
     setSetModalTitle(item.title || item.dppNumber || "");
     setSetModalSubject(item.subject || "Mathematics");
+    setSetModalGrade(item.grade || DEFAULT_MIGRATED_TEST_GRADE);
     setSetModalChapter(item.chapter || "Chapter 01");
     setSetModalDuration(item.durationMins || (type === "dpp" ? 20 : 180));
     setSetModalPositiveMarks(item.positiveMarks || 4);
@@ -559,6 +588,7 @@ function AdminPortalContent() {
       ...editingAssessment.item,
       title: setModalTitle.trim(),
       subject: setModalSubject,
+      grade: setModalGrade || DEFAULT_MIGRATED_TEST_GRADE,
       chapter: setModalChapter,
       durationMins: dur,
       positiveMarks: pos,
@@ -568,13 +598,17 @@ function AdminPortalContent() {
     };
 
     if (editingAssessment.type === "test") {
-      setTestSeriesList((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setTestSeriesList((prev) => {
+        const next = prev.map((t) => (t.id === updated.id ? updated : t));
+        void syncTestsToServer(next);
+        return next;
+      });
     } else {
       setDppsList((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
     }
 
     setSettingsModalOpen(false);
-    showToast(`Marking scheme & settings updated for "${updated.title}"!`);
+    showToast(`Marking scheme & settings updated for "${updated.title}" (${updated.grade})!`);
   };
 
   // ==========================================
@@ -590,6 +624,7 @@ function AdminPortalContent() {
   const [wizCode, setWizCode] = useState("DPP 03");
   const [wizCategory, setWizCategory] = useState<"FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ">("DPP_QUIZ");
   const [wizSubject, setWizSubject] = useState("Mathematics");
+  const [wizGrade, setWizGrade] = useState<string>(DEFAULT_MIGRATED_TEST_GRADE);
   const [wizChapter, setWizChapter] = useState("CH - 01 Rational Numbers");
   const [wizDuration, setWizDuration] = useState<number>(20);
   const [wizPositiveMarks, setWizPositiveMarks] = useState<number>(4);
@@ -616,11 +651,13 @@ function AdminPortalContent() {
 
   // Open Wizard for DPP (Clean start - no demo questions)
   const handleOpenDppWizard = () => {
+    const activeBatch = batchesList.find((b) => b.id === selectedBatchId);
     setWizardType("dpp");
     setWizCategory("DPP_QUIZ");
     setWizTitle("");
     setWizCode("");
     setWizSubject(selectedSubject || "Mathematics");
+    setWizGrade(activeBatch?.grade || DEFAULT_MIGRATED_TEST_GRADE);
     setWizChapter("");
     setWizDuration(20);
     setWizPositiveMarks(4);
@@ -638,11 +675,13 @@ function AdminPortalContent() {
 
   // Open Wizard for CBT Test (Clean start - no demo questions)
   const handleOpenTestWizard = () => {
+    const activeBatch = batchesList.find((b) => b.id === selectedBatchId);
     setWizardType("test");
     setWizCategory("FULL_MOCK");
     setWizTitle("");
     setWizCode("");
     setWizSubject(selectedSubject || "Mathematics");
+    setWizGrade(activeBatch?.grade || DEFAULT_MIGRATED_TEST_GRADE);
     setWizChapter("");
     setWizDuration(180);
     setWizPositiveMarks(4);
@@ -785,6 +824,7 @@ function AdminPortalContent() {
         title: wizTitle.trim(),
         type: wizCategory,
         subject: wizSubject,
+        grade: wizGrade || DEFAULT_MIGRATED_TEST_GRADE,
         durationMins: Number(wizDuration) || 180,
         positiveMarks: Number(wizPositiveMarks) || 4,
         negativeMarks: Number(wizNegativeMarks) || 1,
@@ -798,9 +838,13 @@ function AdminPortalContent() {
         questions: wizQuestions,
       };
 
-      setTestSeriesList((prev) => [newTest, ...prev]);
+      setTestSeriesList((prev) => {
+        const next = [newTest, ...prev];
+        void syncTestsToServer(next);
+        return next;
+      });
       setAssessmentWizardOpen(false);
-      showToast(`🚀 CBT Mock "${newTest.title}" PUBLISHED with ${wizQuestions.length} Questions, ${wizPositiveMarks}/-${wizNegativeMarks} Scheme & Solutions!`);
+      showToast(`🚀 CBT Mock "${newTest.title}" (${newTest.grade}) PUBLISHED with ${wizQuestions.length} Questions!`);
     }
   };
 
@@ -845,6 +889,7 @@ function AdminPortalContent() {
 
   const [newTestTitle, setNewTestTitle] = useState("");
   const [newTestType, setNewTestType] = useState<"FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ">("FULL_MOCK");
+  const [newTestGrade, setNewTestGrade] = useState<string>(DEFAULT_MIGRATED_TEST_GRADE);
   const [newTestDuration, setNewTestDuration] = useState("180");
   const [newTestMarks, setNewTestMarks] = useState("100");
   const [newTestQuestions, setNewTestQuestions] = useState("25");
@@ -1098,7 +1143,44 @@ function AdminPortalContent() {
           } catch {}
         };
 
-        safeLoad("ansh_admin_tests", setTestSeriesList);
+        // Load local tests and migrate any legacy tests without a grade to Class 2 ("Class 2")
+        let localTests: TestSeriesRecord[] = [];
+        try {
+          const rawTests = localStorage.getItem("ansh_admin_tests");
+          if (rawTests) {
+            const parsedTests = JSON.parse(rawTests);
+            if (Array.isArray(parsedTests)) {
+              localTests = normalizeTestList(parsedTests) as TestSeriesRecord[];
+              setTestSeriesList(localTests);
+              localStorage.setItem("ansh_admin_tests", JSON.stringify(localTests));
+            }
+          }
+        } catch {}
+
+        // Hydrate & reconcile with shared Supabase backend so published tests reflect everywhere
+        fetch("/api/tests?includeDrafts=true", { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!data || !Array.isArray(data.tests)) return;
+            const serverTests = normalizeTestList(data.tests) as TestSeriesRecord[];
+            const merged = mergeTestLists(localTests, serverTests) as TestSeriesRecord[];
+            setTestSeriesList(merged);
+            try {
+              localStorage.setItem("ansh_admin_tests", JSON.stringify(merged));
+            } catch {}
+
+            // If local browser holds previously-published tests not yet on server (or just migrated to Grade 2), push them now
+            const serverMap = new Map(serverTests.map((t) => [t.id, t]));
+            const needsUpload = localTests.some((lt) => {
+              const st = serverMap.get(lt.id);
+              return !st || st.grade !== lt.grade;
+            });
+            if (needsUpload && merged.length > 0) {
+              void syncTestsToServer(merged);
+            }
+          })
+          .catch(() => {});
+
         safeLoad("ansh_admin_library", setLibraryList);
         safeLoad("ansh_admin_live", setLiveList);
         safeLoad("ansh_admin_announcements", setAnnouncements);
@@ -1337,6 +1419,7 @@ function AdminPortalContent() {
       title: newTestTitle.trim(),
       type: newTestType,
       subject: selectedSubject,
+      grade: newTestGrade || DEFAULT_MIGRATED_TEST_GRADE,
       durationMins: dur,
       positiveMarks: pos,
       negativeMarks: neg,
@@ -1348,10 +1431,14 @@ function AdminPortalContent() {
       questions: [],
     };
 
-    setTestSeriesList((prev) => [newTest, ...prev]);
+    setTestSeriesList((prev) => {
+      const next = [newTest, ...prev];
+      void syncTestsToServer(next);
+      return next;
+    });
     setNewTestTitle("");
     setCreateTestModalOpen(false);
-    showToast(`Test "${newTest.title}" published! Click "Manage Questions" to add questions.`);
+    showToast(`Test "${newTest.title}" (${newTest.grade}) published! Click "Manage Questions" to add questions.`);
   };
 
   const handleUploadLibrary = (e: React.FormEvent) => {
@@ -2235,15 +2322,20 @@ function AdminPortalContent() {
                         className="bg-white rounded-2xl border border-[#E5E7EB] hover:border-indigo-300 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg transition-all duration-200 flex flex-col justify-between space-y-4 group"
                       >
                         <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className={`px-2.5 py-0.5 rounded-[6px] text-[10px] font-black uppercase tracking-wider ${
-                              test.type === "FULL_MOCK"
-                                ? "bg-red-50 text-red-700 border border-red-200"
-                                : "bg-purple-50 text-[#5A4BDA] border border-purple-200"
-                            }`}>
-                              {test.type.replace("_", " ")}
-                            </span>
-                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`px-2.5 py-0.5 rounded-[6px] text-[10px] font-black uppercase tracking-wider ${
+                                test.type === "FULL_MOCK"
+                                  ? "bg-red-50 text-red-700 border border-red-200"
+                                  : "bg-purple-50 text-[#5A4BDA] border border-purple-200"
+                              }`}>
+                                {test.type.replace("_", " ")}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-indigo-50 text-[#5A4BDA] border border-indigo-200">
+                                {test.grade || DEFAULT_MIGRATED_TEST_GRADE}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 shrink-0">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               <span>{test.status}</span>
                             </span>
@@ -2259,6 +2351,31 @@ function AdminPortalContent() {
                           )}
 
                           <div className="mt-3 text-xs text-gray-600 space-y-1.5 bg-gray-50/70 p-3 rounded-xl border border-gray-100">
+                            <div className="flex items-center justify-between">
+                              <span className="text-gray-500">Target Class:</span>
+                              <select
+                                value={test.grade || DEFAULT_MIGRATED_TEST_GRADE}
+                                onChange={(e) => {
+                                  const nextGrade = e.target.value;
+                                  setTestSeriesList((prev) => {
+                                    const next = prev.map((t) =>
+                                      t.id === test.id ? { ...t, grade: nextGrade } : t
+                                    );
+                                    void syncTestsToServer(next);
+                                    return next;
+                                  });
+                                  showToast(`Moved "${test.title}" to ${nextGrade}`);
+                                }}
+                                aria-label="Change test class"
+                                className="px-2 py-0.5 bg-white border border-gray-200 rounded-lg font-bold text-xs text-[#5A4BDA] cursor-pointer focus:outline-none focus:border-[#5A4BDA]"
+                              >
+                                {TEST_CLASS_OPTIONS.map((cls) => (
+                                  <option key={cls} value={cls}>
+                                    {cls}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
                             <div className="flex items-center justify-between">
                               <span className="text-gray-500">Subject &amp; Mode:</span>
                               <strong className="text-gray-900">{test.subject} • {test.examMode || "Online CBT"}</strong>
@@ -2298,36 +2415,36 @@ function AdminPortalContent() {
                             </button>
 
                             {/* CBT Player Preview */}
-                            <a
-                              onClick={() => handleOpenQuestionStudio("test", test)}
+                            <Link
+                              href={`/study_v2/test/${test.id}/instructions`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors"
                             >
                               <Play className="w-3.5 h-3.5" />
                               <span>Preview CBT</span>
-                            </a>
+                            </Link>
                           </div>
 
                           <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
                             <div className="flex items-center gap-3">
-                              <a
-                                onClick={() => handleOpenQuestionStudio("test", test)}
+                              <Link
+                                href={`/study_v2/test/${test.id}/solutions`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="font-bold text-gray-600 hover:text-[#5A4BDA] hover:underline"
                               >
                                 Solutions Key
-                              </a>
+                              </Link>
                               <span>•</span>
-                              <a
-                                onClick={() => handleOpenQuestionStudio("test", test)}
+                              <Link
+                                href={`/study_v2/test/${test.id}/result`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="font-bold text-[#5A4BDA] hover:underline"
                               >
                                 Student Results
-                              </a>
+                              </Link>
                             </div>
 
                             <button
@@ -2339,7 +2456,11 @@ function AdminPortalContent() {
                                   confirmText: "Yes, Delete Test",
                                   isDanger: true,
                                   onConfirm: () => {
-                                    setTestSeriesList((prev) => prev.filter((t) => t.id !== test.id));
+                                    setTestSeriesList((prev) => {
+                                      const next = prev.filter((t) => t.id !== test.id);
+                                      void syncTestsToServer(next);
+                                      return next;
+                                    });
                                     showToast(`Test "${test.title}" removed`);
                                   },
                                 });
@@ -3786,14 +3907,31 @@ function AdminPortalContent() {
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-gray-700 block mb-1">Test Subject *</label>
-                <input
-                  type="text"
-                  value={selectedSubject}
-                  readOnly
-                  className="w-full px-3.5 py-2 border rounded-xl bg-gray-50 text-gray-700"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-gray-700 block mb-1">Class / Grade *</label>
+                  <select
+                    value={newTestGrade}
+                    onChange={(e) => setNewTestGrade(e.target.value)}
+                    className="w-full px-3.5 py-2 border rounded-xl bg-white font-semibold text-gray-800"
+                    required
+                  >
+                    {TEST_CLASS_OPTIONS.map((cls) => (
+                      <option key={cls} value={cls}>
+                        {cls}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-gray-700 block mb-1">Test Subject *</label>
+                  <input
+                    type="text"
+                    value={selectedSubject}
+                    readOnly
+                    className="w-full px-3.5 py-2 border rounded-xl bg-gray-50 text-gray-700"
+                  />
+                </div>
               </div>
 
               {/* Marking Scheme Setup */}
@@ -5109,13 +5247,27 @@ Ansh Tutor`;
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-gray-800 block mb-1">Class / Grade *</label>
+                  <select
+                    value={setModalGrade}
+                    onChange={(e) => setSetModalGrade(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white font-semibold text-gray-800"
+                  >
+                    {TEST_CLASS_OPTIONS.map((cls) => (
+                      <option key={cls} value={cls}>
+                        {cls}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="font-bold text-gray-800 block mb-1">Subject</label>
                   <select
                     value={setModalSubject}
                     onChange={(e) => setSetModalSubject(e.target.value)}
-                    className="w-full px-3.5 py-2 border border-gray-200 rounded-xl bg-white font-medium"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white font-medium"
                   >
                     <option value="Mathematics">Mathematics</option>
                     <option value="Science">Science</option>
@@ -5125,12 +5277,12 @@ Ansh Tutor`;
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-gray-800 block mb-1">Duration (Minutes) *</label>
+                  <label className="font-bold text-gray-800 block mb-1">Duration (Mins) *</label>
                   <input
                     type="number"
                     value={setModalDuration}
                     onChange={(e) => setSetModalDuration(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 border border-gray-200 rounded-xl font-bold"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl font-bold"
                     required
                   />
                 </div>
@@ -5315,7 +5467,22 @@ Ansh Tutor`;
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="font-bold text-gray-800 block mb-1 text-xs">Class / Grade *</label>
+                      <select
+                        value={wizGrade}
+                        onChange={(e) => setWizGrade(e.target.value)}
+                        className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl bg-white text-xs font-bold text-[#5A4BDA]"
+                      >
+                        {TEST_CLASS_OPTIONS.map((cls) => (
+                          <option key={cls} value={cls}>
+                            {cls}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
                     <div>
                       <label className="font-bold text-gray-800 block mb-1 text-xs">Subject *</label>
                       <select
@@ -5719,7 +5886,7 @@ Ansh Tutor`;
 
                     <div>
                       <h3 className="text-lg font-black text-gray-950">{wizTitle}</h3>
-                      <p className="text-xs text-gray-500 mt-0.5">{wizSubject} • {wizChapter}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{wizGrade} • {wizSubject} • {wizChapter || "General"}</p>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
