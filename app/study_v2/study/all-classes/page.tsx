@@ -35,75 +35,59 @@ export default function AllClassesPage() {
   const [resourcesList, setResourcesList] = useState<any[]>([])
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const purchases = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
-        if (Array.isArray(purchases) && purchases.length > 0) {
-          // If student has enrolled batches, provide core Classes 1-8 subjects
-          setSubjects([
-            {
-              id: 'mathematics',
-              code: 'Ma',
-              name: 'Mathematics',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 16,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['Rational Numbers', 'Linear Equations in One Variable', 'Understanding Quadrilaterals', 'Data Handling & Graphs'],
-            },
-            {
-              id: 'science',
-              code: 'Sc',
-              name: 'Science',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 16,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['Crop Production & Management', 'Microorganisms: Friend and Foe', 'Coal and Petroleum', 'Force, Pressure & Light'],
-            },
-            {
-              id: 'social-science',
-              code: 'Ss',
-              name: 'Social Science',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 14,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['History', 'Geography', 'Civics & Social Life'],
-            },
-            {
-              id: 'computer',
-              code: 'Co',
-              name: 'Computer',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 10,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['Computer Fundamentals', 'Office Productivity & Spreadsheets', 'Coding & Logic Basics', 'Internet & Cyber Safety'],
-            },
-            {
-              id: 'english',
-              code: 'En',
-              name: 'English',
-              colorBg: 'bg-[#EFF6FF]',
-              colorText: 'text-[#2563EB]',
-              chaptersCount: 12,
-              lecturesCount: 0,
-              dppCount: 0,
-              chapters: ['Literature & Comprehension', 'Grammar Mastery & Writing Skills'],
-            },
-          ])
-        } else {
+    const loadSubjects = () => {
+      if (typeof window !== "undefined") {
+        try {
+          const purchases = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
+          if (Array.isArray(purchases) && purchases.length > 0) {
+            const lectures = JSON.parse(localStorage.getItem("ansh_admin_lectures") || "[]")
+            const dpps = JSON.parse(localStorage.getItem("ansh_admin_dpps") || "[]")
+            const notes = JSON.parse(localStorage.getItem("ansh_admin_notes") || "[]")
+
+            const coreSubjects = [
+              { id: 'mathematics', code: 'Ma', name: 'Mathematics' },
+              { id: 'science', code: 'Sc', name: 'Science' },
+              { id: 'social-science', code: 'Ss', name: 'Social Science' },
+              { id: 'computer', code: 'Co', name: 'Computer' },
+              { id: 'english', code: 'En', name: 'English' },
+            ]
+
+            setSubjects(
+              coreSubjects.map((sub) => {
+                const matchSubj = (item: any) =>
+                  (item?.subject || '').toLowerCase().trim() === sub.name.toLowerCase()
+                const subLecs = Array.isArray(lectures) ? lectures.filter(matchSubj) : []
+                const subDpps = Array.isArray(dpps) ? dpps.filter(matchSubj) : []
+                const subNotes = Array.isArray(notes) ? notes.filter(matchSubj) : []
+                const chapterSet = new Set<string>()
+                ;[...subLecs, ...subDpps, ...subNotes].forEach((i: any) => {
+                  if (i?.chapter) chapterSet.add(String(i.chapter))
+                })
+                return {
+                  id: sub.id,
+                  code: sub.code,
+                  name: sub.name,
+                  colorBg: 'bg-[#EFF6FF]',
+                  colorText: 'text-[#2563EB]',
+                  chaptersCount: chapterSet.size,
+                  lecturesCount: subLecs.length,
+                  dppCount: subDpps.length,
+                  chapters: Array.from(chapterSet),
+                }
+              })
+            )
+          } else {
+            setSubjects([])
+          }
+        } catch {
           setSubjects([])
         }
-      } catch {
-        setSubjects([])
       }
     }
+
+    loadSubjects()
+    window.addEventListener('ansh-app-refresh', loadSubjects)
+    return () => window.removeEventListener('ansh-app-refresh', loadSubjects)
   }, [])
 
   const filteredSubjects = subjects.filter((s) =>

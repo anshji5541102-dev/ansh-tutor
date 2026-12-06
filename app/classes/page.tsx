@@ -24,7 +24,7 @@ export default function ClassesPage() {
   const classesInfo = [
     {
       grade: 'Class 8',
-      batch: 'Umang Batch 2026-27',
+      batch: 'Class 8 Academic Program',
       tagline: 'CBSE, ICSE & Olympiad School Mastery',
       subjects: ['Mathematics', 'Science', 'Social Science', 'Computer', 'English'],
       hours: '6 Days/Week • 2.5 Hrs/Day',
@@ -34,23 +34,23 @@ export default function ClassesPage() {
     },
     {
       grade: 'Class 7',
-      batch: 'Sankalp Batch 2026-27',
+      batch: 'Class 7 Academic Program',
       tagline: 'Conceptual Clarity & Speed Building',
       subjects: ['Mathematics', 'Science', 'Social Science', 'Computer', 'English'],
       hours: '6 Days/Week • 2 Hrs/Day',
       mode: 'Offline & Online Live',
       highlight: 'Daily doubt counters and weekly CBT test series.',
-      badge: 'Top Rated',
+      badge: 'Core',
     },
     {
       grade: 'Class 6',
-      batch: 'Prarambh Batch 2026-27',
+      batch: 'Class 6 Academic Program',
       tagline: 'Middle School Bridge & Concept Starter',
       subjects: ['Mathematics', 'Science', 'Social Science', 'Computer', 'English'],
       hours: '5 Days/Week • 2 Hrs/Day',
       mode: 'Offline & Online Live',
       highlight: 'Smooth transition from Primary to Middle school syllabus.',
-      badge: 'High Yield',
+      badge: 'Core',
     },
     {
       grade: 'Class 5',

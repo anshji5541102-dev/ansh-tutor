@@ -55,35 +55,41 @@ function SubjectDetailContent() {
   const [notesList, setNotesList] = useState<any[]>([])
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('ansh_attempted_tests')
-        if (saved) {
-          setAttemptedTests(JSON.parse(saved))
+    const loadSubjectContent = () => {
+      if (typeof window !== 'undefined') {
+        try {
+          const saved = localStorage.getItem('ansh_attempted_tests')
+          if (saved) {
+            setAttemptedTests(JSON.parse(saved))
+          }
+
+          const storedLec = JSON.parse(localStorage.getItem('ansh_admin_lectures') || '[]')
+          const storedDpp = JSON.parse(localStorage.getItem('ansh_admin_dpps') || '[]')
+          const storedNotes = JSON.parse(localStorage.getItem('ansh_admin_notes') || '[]')
+
+          const matchesSubject = (subj?: string) => {
+            if (!subj) return true
+            const slug = subj.toLowerCase().trim().replace(/\s+/g, '-')
+            if (slug === subjectKey) return true
+            if (subjectKey === 'social-science' && (slug === 'sst' || slug === 'social-studies')) return true
+            return subj.toLowerCase().trim() === currentSubject.title.toLowerCase()
+          }
+
+          setLecturesList(Array.isArray(storedLec) ? storedLec.filter((l: any) => matchesSubject(l.subject)) : [])
+          setDppsList(Array.isArray(storedDpp) ? storedDpp.filter((d: any) => matchesSubject(d.subject)) : [])
+          setNotesList(Array.isArray(storedNotes) ? storedNotes.filter((n: any) => matchesSubject(n.subject)) : [])
+        } catch {
+          setLecturesList([])
+          setDppsList([])
+          setNotesList([])
         }
-
-        const storedLec = JSON.parse(localStorage.getItem('ansh_admin_lectures') || '[]')
-        const storedDpp = JSON.parse(localStorage.getItem('ansh_admin_dpps') || '[]')
-        const storedNotes = JSON.parse(localStorage.getItem('ansh_admin_notes') || '[]')
-
-        const matchesSubject = (subj?: string) => {
-          if (!subj) return true
-          const slug = subj.toLowerCase().trim().replace(/\s+/g, '-')
-          if (slug === subjectKey) return true
-          if (subjectKey === 'social-science' && (slug === 'sst' || slug === 'social-studies')) return true
-          return subj.toLowerCase().trim() === currentSubject.title.toLowerCase()
-        }
-
-        setLecturesList(Array.isArray(storedLec) ? storedLec.filter((l: any) => matchesSubject(l.subject)) : [])
-        setDppsList(Array.isArray(storedDpp) ? storedDpp.filter((d: any) => matchesSubject(d.subject)) : [])
-        setNotesList(Array.isArray(storedNotes) ? storedNotes.filter((n: any) => matchesSubject(n.subject)) : [])
-      } catch {
-        setLecturesList([])
-        setDppsList([])
-        setNotesList([])
       }
     }
-  }, [subjectKey])
+
+    loadSubjectContent()
+    window.addEventListener('ansh-app-refresh', loadSubjectContent)
+    return () => window.removeEventListener('ansh-app-refresh', loadSubjectContent)
+  }, [subjectKey, currentSubject.title])
 
   // Lecture completion tracking (persisted in localStorage)
   const [completedLectures, setCompletedLectures] = useState<Record<string, boolean>>(() => {
@@ -114,12 +120,22 @@ function SubjectDetailContent() {
     })
   }
 
-  // Chapters list for left sidebar
-  const chapters = [
-    { id: 'ch-1', code: 'CH - 01', title: 'Chapter 1: Foundations & Concepts' },
-    { id: 'ch-2', code: 'CH - 02', title: 'Chapter 2: Core Theory & Practice' },
-    { id: 'ch-3', code: 'CH - 03', title: 'Chapter 3: Advanced Applications' },
-  ]
+  // Chapters list derived dynamically from actual uploaded items
+  const dynamicChapterNames = Array.from(
+    new Set(
+      [...lecturesList, ...dppsList, ...notesList]
+        .map((i: any) => (i?.chapter || '').trim())
+        .filter(Boolean)
+    )
+  )
+  const chapters =
+    dynamicChapterNames.length > 0
+      ? dynamicChapterNames.map((ch, idx) => ({
+          id: `ch-${idx + 1}`,
+          code: `CH - ${String(idx + 1).padStart(2, '0')}`,
+          title: ch,
+        }))
+      : [{ id: 'ch-1', code: 'ALL', title: 'All Uploaded Content' }]
 
   const activeChapterData = chapters.find((c) => c.id === selectedChapter) || chapters[0]
 
@@ -596,14 +612,13 @@ function SubjectDetailContent() {
                   PDF
                 </span>
                 <h3 className="text-sm font-semibold text-gray-200 truncate">
-                  {currentSubject.short}_Marathon_Class_Notes.pdf
+                  {notesList[0]?.fileName || `${currentSubject.short}_Notes.pdf`}
                 </h3>
-                <span className="text-xs text-gray-400 hidden sm:inline">&bull; 14.8 MB</span>
               </div>
 
               <div className="flex items-center gap-2.5">
                 <button
-                  onClick={() => alert(`Downloading ${currentSubject.short}_Marathon_Class_Notes.pdf...`)}
+                  onClick={() => alert(`Downloading ${notesList[0]?.fileName || `${currentSubject.short}_Notes.pdf`}...`)}
                   className="px-3.5 py-1.5 rounded-lg bg-[#5A4BDA] hover:bg-[#4a3bc7] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -622,7 +637,7 @@ function SubjectDetailContent() {
             {/* 2. PDF Viewer Canvas Area */}
             <div className="flex-1 bg-[#2C323B] overflow-y-auto p-4 sm:p-8 flex justify-center">
               {/* White A4-Style Paper Page */}
-              <div className="bg-white text-gray-900 rounded-sm shadow-2xl w-full max-w-2xl min-h-[700px] p-8 sm:p-12 flex flex-col justify-between border border-gray-300">
+              <div className="bg-white text-gray-900 rounded-sm shadow-2xl w-full max-w-2xl min-h-[500px] p-8 sm:p-12 flex flex-col justify-between border border-gray-300">
                 
                 {/* Page Header */}
                 <div>
@@ -640,7 +655,7 @@ function SubjectDetailContent() {
                           Ansh Tutor
                         </h4>
                         <p className="text-[10px] text-gray-500 font-medium">
-                          Rajajipuram Campus, Lucknow &bull; Class 8 Foundation
+                          {currentSubject.title} &bull; Classroom Notes
                         </p>
                       </div>
                     </div>
@@ -649,54 +664,22 @@ function SubjectDetailContent() {
                       <span className="inline-block px-2.5 py-0.5 rounded bg-purple-50 text-[#5A4BDA] text-[11px] font-bold">
                         {currentSubject.title}
                       </span>
-                      <p className="text-[10px] text-gray-400 mt-0.5">Faculty Handwritten Notes</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5">{notesList[0]?.pages || 'PDF Document'}</p>
                     </div>
                   </div>
 
                   {/* Document Title Banner */}
                   <div className="bg-gray-50 border-l-4 border-[#5A4BDA] p-3.5 rounded-r-lg mb-6">
                     <h5 className="font-bold text-sm sm:text-base text-gray-900">
-                      {activeChapterData.code}: {activeChapterData.title} &mdash; Marathon Master Notes
+                      {notesList[0]?.title || `${activeChapterData.code}: ${activeChapterData.title}`}
                     </h5>
                     <p className="text-xs text-gray-600 mt-0.5">
-                      Target Session 2026-27 &bull; Complete Chapter Theoretical Synopsis &amp; High-Yield Formulas
+                      {notesList[0]?.chapter || activeChapterData.title} &bull; {notesList[0]?.fileName || `${currentSubject.short}_Notes.pdf`}
                     </p>
                   </div>
 
-                  {/* Sample Handwritten Notes Page Content */}
-                  <div className="space-y-5 text-xs sm:text-[13px] leading-relaxed text-gray-800">
-                    <div>
-                      <h6 className="font-bold text-gray-900 text-sm mb-1.5 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#5A4BDA]" />
-                        Section 1: Fundamental Concepts &amp; Core Definitions
-                      </h6>
-                      <p className="text-gray-700 pl-4">
-                        All numbers expressible in standard fractional or algebraic representation follow consistent properties under addition, multiplication, and reciprocal operations. Always ensure denominator non-zero conditions are preserved.
-                      </p>
-                    </div>
-
-                    <div>
-                      <h6 className="font-bold text-gray-900 text-sm mb-1.5 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#5A4BDA]" />
-                        Section 2: High-Yield Formula Bank &amp; Shortcut Hacks
-                      </h6>
-                      <div className="pl-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-2">
-                        <div className="p-3 rounded-lg bg-gray-50 border border-gray-200">
-                          <span className="font-bold text-gray-900 text-[11px] block">Standard Form Equation:</span>
-                          <code className="text-xs font-mono text-[#5A4BDA] font-bold">ax + b = c &rArr; x = (c - b) / a</code>
-                        </div>
-                        <div className="p-3 rounded-lg bg-gray-50 border border-gray-200">
-                          <span className="font-bold text-gray-900 text-[11px] block">Distributive Property:</span>
-                          <code className="text-xs font-mono text-[#5A4BDA] font-bold">a &times; (b + c) = (a &times; b) + (a &times; c)</code>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Teacher's Golden Rule Box */}
-                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-                      <span className="font-bold block mb-0.5">💡 Faculty Golden Exam Tip:</span>
-                      Verify solutions by substituting answers back into original equations before marking final test responses. Eliminates 95% of sign inversion errors.
-                    </div>
+                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-700 leading-relaxed">
+                    Use the <strong>Download</strong> button above to save this notes PDF for offline reading.
                   </div>
                 </div>
 

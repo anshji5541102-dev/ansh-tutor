@@ -35,28 +35,33 @@ export default function LibraryPage() {
   const [questionBanks, setQuestionBanks] = useState<QuestionBankItem[]>([])
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("ansh_admin_library") || "[]")
-        if (Array.isArray(stored) && stored.length > 0) {
-          const mapped: QuestionBankItem[] = stored.map((item, idx) => ({
-            id: item.id || `lib-${idx}`,
-            title: item.title,
-            subject: item.subject || 'All Subjects',
-            questionsCount: item.questionsCount || 100,
-            coverBg: 'from-[#1E1B4B] to-[#312E81]',
-            coverAccent: '#818CF8',
-            tagColor: 'text-[#6366F1]',
-            fileName: item.fileName || `${item.title.replace(/\s+/g, '_')}.pdf`,
-            topics: item.topics || ['Chapter Notes', 'Exemplar Problems', 'Formula Sheet'],
-            thumbnail: item.thumbnail || '',
-          }))
-          setQuestionBanks(mapped)
-          return
-        }
-      } catch {}
-      setQuestionBanks([])
+    const loadLibrary = () => {
+      if (typeof window !== "undefined") {
+        try {
+          const stored = JSON.parse(localStorage.getItem("ansh_admin_library") || "[]")
+          if (Array.isArray(stored) && stored.length > 0) {
+            const mapped: QuestionBankItem[] = stored.map((item, idx) => ({
+              id: item.id || `lib-${idx}`,
+              title: item.title,
+              subject: item.subject || 'All Subjects',
+              questionsCount: item.questionsCount || 0,
+              coverBg: 'from-[#1E1B4B] to-[#312E81]',
+              coverAccent: '#818CF8',
+              tagColor: 'text-[#6366F1]',
+              fileName: item.fileName || `${(item.title || 'Resource').replace(/\s+/g, '_')}.pdf`,
+              topics: Array.isArray(item.topics) ? item.topics : [],
+              thumbnail: item.thumbnail || '',
+            }))
+            setQuestionBanks(mapped)
+            return
+          }
+        } catch {}
+        setQuestionBanks([])
+      }
     }
+    loadLibrary()
+    window.addEventListener('ansh-app-refresh', loadLibrary)
+    return () => window.removeEventListener('ansh-app-refresh', loadLibrary)
   }, [])
 
   return (
@@ -330,52 +335,40 @@ export default function LibraryPage() {
                       {activePdfItem.title}
                     </h5>
                     <p className="text-xs text-gray-600 mt-0.5">
-                      {activePdfItem.questionsCount} Standardized Problem Sets &bull; Detailed Step-by-Step Solutions &bull; Class 8
+                      {activePdfItem.subject} &bull; {activePdfItem.questionsCount} Questions &bull; {activePdfItem.fileName}
                     </p>
                   </div>
 
-                  {/* Sample Question Bank Page Content */}
-                  <div className="space-y-5 text-xs sm:text-[13px] leading-relaxed text-gray-800">
-                    <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200">
-                      <span className="font-bold text-gray-900 block mb-1">
-                        Q1. Multiple Choice Question (Exemplar Pattern):
-                      </span>
-                      <p className="text-gray-700">
-                        Which of the following operations is commutative for all rational numbers?
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 mt-2 font-mono text-[11.5px]">
-                        <span>(A) Subtraction</span>
-                        <span className="font-bold text-emerald-700">(B) Addition [Correct]</span>
-                        <span>(C) Division</span>
-                        <span>(D) None of these</span>
+                  {/* Resource Details & Topics */}
+                  <div className="space-y-4 text-xs sm:text-[13px] leading-relaxed text-gray-800">
+                    {activePdfItem.topics.length > 0 ? (
+                      <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+                        <span className="font-bold text-gray-900 block">
+                          Included Topics:
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {activePdfItem.topics.map((topic, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-700 font-semibold text-xs"
+                            >
+                              {topic}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    ) : null}
 
-                    <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200">
-                      <span className="font-bold text-gray-900 block mb-1">
-                        Q2. Numerical Problem &amp; Step-by-Step Solution:
-                      </span>
-                      <p className="text-gray-700">
-                        Solve for \(x\): \(3(x - 2) + 5 = 2(2x + 1) - 4\)
-                      </p>
-                      <div className="bg-white p-2.5 rounded border border-gray-200 mt-2 text-xs">
-                        <span className="font-bold text-[#5A4BDA] block">Step-by-Step Hint:</span>
-                        Expand both sides: \(3x - 6 + 5 = 4x + 2 - 4 \implies 3x - 1 = 4x - 2 \implies x = 1\).
-                      </div>
-                    </div>
-
-                    {/* Teacher's Exam Tip Box */}
-                    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 text-xs">
-                      <span className="font-bold block mb-0.5">📘 Faculty Question Bank Advice:</span>
-                      Practice solving questions within allocated time bounds (2 mins per MCQ) to build speed and accuracy for school exams and Olympiads.
+                    <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 text-xs">
+                      Click <strong>Download</strong> above to save <span className="font-mono font-semibold">{activePdfItem.fileName}</span>.
                     </div>
                   </div>
                 </div>
 
                 {/* Page Footer */}
                 <div className="pt-6 mt-8 border-t border-gray-200 flex items-center justify-between text-[11px] text-gray-400">
-                  <span>Ansh Tutor Question Bank &bull; Rajajipuram Campus</span>
-                  <span className="font-semibold text-gray-600">Page 1 of 24</span>
+                  <span>Ansh Tutor Digital Library &bull; {activePdfItem.subject}</span>
+                  <span className="font-semibold text-gray-600">{activePdfItem.fileName}</span>
                 </div>
 
               </div>
