@@ -24,35 +24,41 @@ export default function MyTestPage() {
   const [upcomingList, setUpcomingList] = useState<any[]>([])
 
   React.useEffect(() => {
-    let localTests: any[] = []
-    if (typeof window !== "undefined") {
-      try {
-        const storedAttempts = JSON.parse(localStorage.getItem("ansh_test_attempts") || "[]")
-        setAttemptedList(Array.isArray(storedAttempts) ? storedAttempts : [])
+    const loadData = () => {
+      let localTests: any[] = []
+      if (typeof window !== "undefined") {
+        try {
+          const storedAttempts = JSON.parse(localStorage.getItem("ansh_test_attempts") || "[]")
+          setAttemptedList(Array.isArray(storedAttempts) ? storedAttempts : [])
 
-        const storedTests = JSON.parse(localStorage.getItem("ansh_admin_tests") || "[]")
-        localTests = Array.isArray(storedTests) ? storedTests : []
-        setUpcomingList(localTests.filter((t) => (t.status || "Published") === "Published"))
-      } catch {
-        setAttemptedList([])
+          const storedTests = JSON.parse(localStorage.getItem("ansh_admin_tests") || "[]")
+          localTests = Array.isArray(storedTests) ? storedTests : []
+          setUpcomingList(localTests.filter((t) => (t.status || "Published") === "Published"))
+        } catch {
+          setAttemptedList([])
+        }
       }
+
+      fetch('/api/tests', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const serverTests = Array.isArray(data?.tests) ? data.tests : []
+          const byId = new Map<string, any>()
+          for (const t of localTests) byId.set(t.id, t)
+          for (const t of serverTests) byId.set(t.id, t)
+          const published = Array.from(byId.values()).filter((t) => (t.status || "Published") === "Published")
+          setUpcomingList(published)
+        })
+        .catch(() => {})
     }
 
-    fetch('/api/tests', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const serverTests = Array.isArray(data?.tests) ? data.tests : []
-        const byId = new Map<string, any>()
-        for (const t of localTests) byId.set(t.id, t)
-        for (const t of serverTests) byId.set(t.id, t)
-        const published = Array.from(byId.values()).filter((t) => (t.status || "Published") === "Published")
-        setUpcomingList(published)
-      })
-      .catch(() => {})
+    loadData()
+    window.addEventListener('ansh-app-refresh', loadData)
+    return () => window.removeEventListener('ansh-app-refresh', loadData)
   }, [])
 
   return (
-    <div className="h-screen bg-white flex flex-col overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
+    <div className="min-h-[100dvh] lg:h-[100dvh] bg-white flex flex-col lg:overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
       {/* 1. TOP HEADER */}
       <StudyHeader
         mobileMenuOpen={mobileMenuOpen}

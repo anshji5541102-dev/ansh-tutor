@@ -23,25 +23,31 @@ export default function TestSeriesPage() {
   const [liveTests, setLiveTests] = useState<any[]>([])
 
   useEffect(() => {
-    let localTests: any[] = []
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
-        localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
-        const pub = localTests.filter((t: any) => (t.status || 'Published') === 'Published')
-        if (pub.length > 0) setLiveTests(pub)
-      } catch {}
+    const loadTests = () => {
+      let localTests: any[] = []
+      if (typeof window !== 'undefined') {
+        try {
+          const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
+          localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
+          const pub = localTests.filter((t: any) => (t.status || 'Published') === 'Published')
+          if (pub.length > 0) setLiveTests(pub)
+        } catch {}
+      }
+      fetch('/api/tests', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
+          const merged = mergeTestLists(serverTests, localTests).filter(
+            (t: any) => (t.status || 'Published') === 'Published'
+          )
+          setLiveTests(merged)
+        })
+        .catch(() => {})
     }
-    fetch('/api/tests', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
-        const merged = mergeTestLists(serverTests, localTests).filter(
-          (t: any) => (t.status || 'Published') === 'Published'
-        )
-        setLiveTests(merged)
-      })
-      .catch(() => {})
+
+    loadTests()
+    window.addEventListener('ansh-app-refresh', loadTests)
+    return () => window.removeEventListener('ansh-app-refresh', loadTests)
   }, [])
 
   const visibleLiveTests = liveTests.filter(

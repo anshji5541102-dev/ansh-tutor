@@ -31,14 +31,19 @@ export default function StudyBatchesPage() {
   const [batchesList, setBatchesList] = useState<any[]>([])
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("ansh_admin_batches") || "[]")
-        setBatchesList(Array.isArray(stored) ? stored : [])
-      } catch {
-        setBatchesList([])
+    const loadBatches = () => {
+      if (typeof window !== "undefined") {
+        try {
+          const stored = JSON.parse(localStorage.getItem("ansh_admin_batches") || "[]")
+          setBatchesList(Array.isArray(stored) ? stored : [])
+        } catch {
+          setBatchesList([])
+        }
       }
     }
+    loadBatches()
+    window.addEventListener("ansh-app-refresh", loadBatches)
+    return () => window.removeEventListener("ansh-app-refresh", loadBatches)
   }, [])
 
   // Automatically filter out expired batches so they are hidden from the student portal
@@ -49,7 +54,7 @@ export default function StudyBatchesPage() {
     )
 
   return (
-    <div className="h-screen bg-white flex flex-col overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
+    <div className="min-h-[100dvh] lg:h-[100dvh] bg-white flex flex-col lg:overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
       {/* 1. TOP HEADER */}
       <StudyHeader
         mobileMenuOpen={mobileMenuOpen}

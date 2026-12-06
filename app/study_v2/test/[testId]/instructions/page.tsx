@@ -75,7 +75,7 @@ function TestInstructionsContent() {
   const handleStartTest = () => {
     if (!declarationChecked) return
     try {
-      if (document.documentElement.requestFullscreen) {
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024 && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {})
       }
     } catch {}
@@ -83,12 +83,12 @@ function TestInstructionsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#1B212D] font-sans flex flex-col justify-between selection:bg-[#5A4BDA] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#F8F9FA] text-[#1B212D] font-sans flex flex-col justify-between selection:bg-[#5A4BDA] selection:text-white">
       
       {/* ======================================================== */}
       {/* 1. TOP HEADER: "GENERAL INSTRUCTIONS" (Matching Screenshot 1) */}
       {/* ======================================================== */}
-      <header className="h-14 bg-white border-b border-[#E5E7EB] flex items-center justify-center px-6 sticky top-0 z-30 shadow-2xs">
+      <header className="min-h-14 py-2 bg-white border-b border-[#E5E7EB] flex items-center justify-center px-4 sm:px-6 sticky top-0 z-30 shadow-2xs">
         <h1 className="text-sm sm:text-base font-bold text-[#1B212D] tracking-wider uppercase text-center">
           GENERAL INSTRUCTIONS
         </h1>

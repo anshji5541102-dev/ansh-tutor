@@ -24,9 +24,25 @@ function TestResultContent() {
   const testId = (params?.testId as string) || "";
 
   const [resolvedTitle, setResolvedTitle] = useState("Assessment");
+  const [durationMins, setDurationMins] = useState<number>(0);
   const currentTestTitle = resolvedTitle;
 
   useEffect(() => {
+    const applyTestMeta = (match: any) => {
+      if (!match) return;
+      if (match.title) setResolvedTitle(match.title);
+      if (match.durationMins) setDurationMins(Number(match.durationMins));
+      const qLen = match.questions?.length || match.totalQuestions;
+      if (qLen) {
+        const pos = match.positiveMarks !== undefined ? Number(match.positiveMarks) : 4;
+        setStats((prev) => ({
+          ...prev,
+          totalQuestions: prev.totalQuestions || qLen,
+          totalScore: prev.totalScore || (match.totalMarks ?? qLen * pos),
+        }));
+      }
+    };
+
     if (typeof window !== "undefined") {
       try {
         const rawTests = localStorage.getItem("ansh_admin_tests");
@@ -35,14 +51,14 @@ function TestResultContent() {
           const match = Array.isArray(parsed)
             ? parsed.find((t: any) => t.id === testId || t.title?.toLowerCase().replace(/\s+/g, "-") === testId)
             : null;
-          if (match?.title) setResolvedTitle(match.title);
+          if (match) applyTestMeta(match);
         }
       } catch {}
     }
     fetch(`/api/tests?id=${encodeURIComponent(testId)}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.test?.title) setResolvedTitle(data.test.title);
+        if (data?.test) applyTestMeta(data.test);
       })
       .catch(() => {});
   }, [testId]);
@@ -77,10 +93,11 @@ function TestResultContent() {
             setStats((prev) => ({
               ...prev,
               score: data.score ?? prev.score,
-              totalScore: data.totalScore ?? 100,
+              totalScore: data.totalScore ?? prev.totalScore,
               correct: data.correct ?? prev.correct,
               incorrect: data.incorrect ?? prev.incorrect,
               skipped: data.skipped ?? prev.skipped,
+              totalQuestions: data.totalQuestions ?? prev.totalQuestions,
               marksObtained:
                 data.marksObtained ??
                 (data.correct !== undefined ? data.correct * 4 : 0),
@@ -89,7 +106,7 @@ function TestResultContent() {
                 (data.incorrect !== undefined ? data.incorrect * 1 : 0),
               marksSkipped:
                 data.marksSkipped ??
-                (data.skipped !== undefined ? data.skipped * 4 : 96),
+                (data.skipped !== undefined ? data.skipped * 4 : 0),
               accuracy: data.accuracy ?? 0,
               completed: data.completed ?? 0,
               timeTaken: data.timeTaken ?? prev.timeTaken,
@@ -154,12 +171,14 @@ function TestResultContent() {
               <div className="flex flex-wrap items-center gap-y-2 gap-x-5 text-xs sm:text-[13px] text-gray-600 font-medium">
                 <div className="flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-gray-500 stroke-[1.8]" />
-                  <span>25 Questions &bull; 100 Marks</span>
+                  <span>{stats.totalQuestions} Questions &bull; {stats.totalScore} Marks</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-amber-500 stroke-[1.8]" />
-                  <span>60 mins</span>
-                </div>
+                {durationMins > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-amber-500 stroke-[1.8]" />
+                    <span>{durationMins} mins</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-emerald-600 stroke-[1.8]" />
                   <span>Attempted On: {stats.attemptedDate}</span>

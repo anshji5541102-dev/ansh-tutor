@@ -60,7 +60,7 @@ export default function StudyHeader({
         </button>
 
         {/* Brand: Circular Monogram + Ansh Tutor */}
-        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 group">
+        <Link href="/study_v2/study" className="flex items-center gap-2.5 sm:gap-3 shrink-0 group">
           <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center p-1 shadow-sm">
             <Image
               src="/owl-logo.png"

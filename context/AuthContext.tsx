@@ -38,7 +38,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
 
-  // Initialize profile & selected class from localStorage
+  // Initialize profile & selected class from localStorage + fresh server sync on app open/reopen
+  const syncSessionFromServer = async () => {
+    try {
+      const [meRes, stateRes, testsRes] = await Promise.all([
+        fetch('/api/auth/me', { cache: 'no-store' }),
+        fetch('/api/platform/state', { cache: 'no-store' }),
+        fetch('/api/tests', { cache: 'no-store' }),
+      ])
+
+      if (meRes.ok) {
+        const data = await meRes.json()
+        if (data?.profile) {
+          setProfileState((prev) => {
+            const merged: UserProfile = {
+              ...(prev || {}),
+              ...data.profile,
+              name:
+                data.profile.name && data.profile.name !== 'Student'
+                  ? data.profile.name
+                  : prev?.name || data.profile.name,
+              class: prev?.class || data.profile.class || null,
+            }
+            try {
+              localStorage.setItem('ansh_auth_profile', JSON.stringify(merged))
+            } catch {}
+            return merged
+          })
+        }
+      }
+
+      if (stateRes.ok) {
+        const stateData = await stateRes.json()
+        const s = stateData?.state
+        if (s && typeof window !== 'undefined') {
+          const isAdminRoute = window.location.pathname.startsWith('/admin')
+          if (!isAdminRoute) {
+            try {
+              if (Array.isArray(s.batches) && s.batches.length > 0) localStorage.setItem('ansh_admin_batches', JSON.stringify(s.batches))
+              if (Array.isArray(s.live)) localStorage.setItem('ansh_admin_live', JSON.stringify(s.live))
+              if (Array.isArray(s.lectures)) localStorage.setItem('ansh_admin_lectures', JSON.stringify(s.lectures))
+              if (Array.isArray(s.dpps)) localStorage.setItem('ansh_admin_dpps', JSON.stringify(s.dpps))
+              if (Array.isArray(s.notes)) localStorage.setItem('ansh_admin_notes', JSON.stringify(s.notes))
+              if (Array.isArray(s.library)) localStorage.setItem('ansh_admin_library', JSON.stringify(s.library))
+              if (Array.isArray(s.announcements)) localStorage.setItem('ansh_admin_announcements', JSON.stringify(s.announcements))
+            } catch {}
+          }
+        }
+      }
+
+      if (testsRes.ok) {
+        const testsData = await testsRes.json()
+        if (Array.isArray(testsData?.tests) && typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin')) {
+          try {
+            if (testsData.tests.length > 0) {
+              localStorage.setItem('ansh_admin_tests', JSON.stringify(testsData.tests))
+            }
+          } catch {}
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('ansh-app-refresh'))
+      }
+    } catch {}
+  }
+
   useEffect(() => {
     try {
       const storedProfile = localStorage.getItem('ansh_auth_profile')
@@ -51,6 +116,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       // ignore
+    }
+
+    syncSessionFromServer()
+
+    const handleVisibilityOrReopen = () => {
+      if (document.visibilityState === 'visible') {
+        syncSessionFromServer()
+      }
+    }
+    const handlePageShow = () => {
+      syncSessionFromServer()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityOrReopen)
+    window.addEventListener('pageshow', handlePageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrReopen)
+      window.removeEventListener('pageshow', handlePageShow)
     }
   }, [])
 

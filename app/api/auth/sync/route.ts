@@ -79,8 +79,15 @@ export async function POST(request: Request) {
       profile,
     })
 
-    // Store user ID in an HTTP-only cookie for server middleware
+    // Store user ID and role in HTTP-only cookies for server middleware
     response.cookies.set('user_profile_id', profile.id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30, // 30 days
+    })
+    response.cookies.set('user_role', profile.role || 'student', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',

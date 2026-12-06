@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import {
@@ -8,9 +8,11 @@ import {
   ChevronLeft,
   X,
   Clock,
-  HelpCircle
+  HelpCircle,
+  LayoutGrid
 } from "lucide-react";
 import { QuestionItem } from "@/lib/test-data";
+import { useAuth } from "@/context/AuthContext";
 
 type QuestionStatus = "not-visited" | "not-answered" | "answered" | "marked" | "answered-marked";
 
@@ -18,19 +20,43 @@ function TestPlayerContent() {
   const router = useRouter();
   const params = useParams();
   const testId = (params?.testId as string) || "";
+  const { user, profile } = useAuth();
+
+  const candidateName =
+    (profile?.name && profile.name !== "Student" ? profile.name.trim() : "") ||
+    user?.displayName?.trim() ||
+    profile?.name?.trim() ||
+    "Student";
+  const candidateInitials =
+    candidateName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || "")
+      .join("") || "ST";
+  const candidateId =
+    profile?.phone || user?.phoneNumber || (profile?.id ? profile.id.slice(0, 12) : "Candidate");
 
   const [testTitle, setTestTitle] = useState("Assessment");
+  const [testSubject, setTestSubject] = useState("General");
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [positiveMarks, setPositiveMarks] = useState<number>(4);
   const [negativeMarks, setNegativeMarks] = useState<number>(1);
+  const [initialDurationSecs, setInitialDurationSecs] = useState<number>(60 * 60);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   // Dynamic Assessment Loader (syncs with Supabase API, Admin Tests and DPPs)
   useEffect(() => {
     const applyFound = (found: any) => {
       if (!found) return;
       if (found.title) setTestTitle(found.title);
-      if (found.durationMins) setTimeLeft(Number(found.durationMins) * 60);
+      if (found.subject) setTestSubject(found.subject);
+      if (found.durationMins) {
+        const secs = Math.max(60, Number(found.durationMins) * 60);
+        setInitialDurationSecs(secs);
+        setTimeLeft(secs);
+      }
       if (found.positiveMarks !== undefined) setPositiveMarks(Number(found.positiveMarks));
       if (found.negativeMarks !== undefined) setNegativeMarks(Number(found.negativeMarks));
       if (Array.isArray(found.questions) && found.questions.length > 0) {
@@ -88,30 +114,29 @@ function TestPlayerContent() {
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
-  const [questionStatuses, setQuestionStatuses] = useState<Record<number, QuestionStatus>>({
-    1: "not-answered",
-    ...Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i + 2, "not-visited" as QuestionStatus])),
-  });
+  const [questionStatuses, setQuestionStatuses] = useState<Record<number, QuestionStatus>>({});
 
-  const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 mins
+  const [timeLeft, setTimeLeft] = useState(60 * 60);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showExitWarning, setShowExitWarning] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [showInstructionsModal, setShowInstructionsModal] = useState(false);
-  const [hasStarted, setHasStarted] = useState(false);
+  const wasFullscreenRef = useRef(false);
 
-  // Request fullscreen on mount
+  // Optional desktop fullscreen & safe exit listener (never traps mobile users)
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
     const enterFullscreen = async () => {
       try {
-        if (!document.fullscreenElement) {
+        if (window.innerWidth >= 1024 && !document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
+          wasFullscreenRef.current = true;
           setIsFullscreen(true);
         }
-      } catch (err) {
-        console.log("Auto fullscreen request:", err);
+      } catch {
+        // Browsers often block unprompted fullscreen; continue normally
       }
-      setHasStarted(true);
     };
 
     enterFullscreen();
@@ -119,7 +144,9 @@ function TestPlayerContent() {
     const handleFullscreenChange = () => {
       const isNowFullscreen = !!document.fullscreenElement;
       setIsFullscreen(isNowFullscreen);
-      if (!isNowFullscreen && hasStarted) {
+      if (isNowFullscreen) {
+        wasFullscreenRef.current = true;
+      } else if (wasFullscreenRef.current && window.innerWidth >= 1024) {
         setShowExitWarning(true);
       }
     };
@@ -128,7 +155,7 @@ function TestPlayerContent() {
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
-  }, [hasStarted]);
+  }, []);
 
   // Countdown timer
   useEffect(() => {
@@ -245,13 +272,14 @@ function TestPlayerContent() {
     router.push("/study_v2/study");
   };
 
-  // Shape rendering helper for Palette
-  const renderPaletteButton = (q: QuestionItem) => {
+  // Shape rendering helper for Palette (uses 0-based idx so custom timestamp IDs always work)
+  const renderPaletteButton = (q: QuestionItem, idx: number) => {
     const status = questionStatuses[q.id];
-    const isCurrent = currentIdx === q.id - 1;
+    const isCurrent = currentIdx === idx;
+    const labelNum = q.questionNumber || idx + 1;
 
-    let shapeClass = "w-8 h-8 flex items-center justify-center font-bold text-xs ";
-    let content = <span>{q.questionNumber}</span>;
+    let shapeClass = "w-9 h-9 flex items-center justify-center font-bold text-xs ";
+    let content = <span>{labelNum}</span>;
 
     if (status === "answered") {
       shapeClass += "bg-[#00BA66] text-white rounded-t-lg rounded-b-sm";
@@ -263,7 +291,7 @@ function TestPlayerContent() {
       shapeClass += "bg-[#4338CA] text-white rounded-full relative";
       content = (
         <>
-          <span>{q.questionNumber}</span>
+          <span>{labelNum}</span>
           <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#00BA66] border-2 border-white rounded-full" />
         </>
       );
@@ -277,8 +305,11 @@ function TestPlayerContent() {
 
     return (
       <button
-        key={q.id}
-        onClick={() => moveToQuestion(q.id - 1)}
+        key={q.id || idx}
+        onClick={() => {
+          moveToQuestion(idx);
+          setMobilePaletteOpen(false);
+        }}
         className={`${shapeClass} transition-none cursor-pointer select-none`}
       >
         {content}
@@ -336,8 +367,8 @@ function TestPlayerContent() {
       ((correctCount + incorrectCount) / questions.length) * 100
     );
 
-    // Calculate elapsed time
-    const elapsedSeconds = Math.max(1, 15 * 60 - timeLeft);
+    // Calculate elapsed time accurately against actual test duration
+    const elapsedSeconds = Math.max(1, initialDurationSecs - timeLeft);
     const hrs = Math.floor(elapsedSeconds / 3600);
     const mins = Math.floor((elapsedSeconds % 3600) / 60);
     const secs = elapsedSeconds % 60;
@@ -347,12 +378,15 @@ function TestPlayerContent() {
 
     if (typeof window !== "undefined") {
       try {
+        const attemptedAtIso = new Date().toISOString();
         const saved = JSON.parse(
           localStorage.getItem("ansh_attempted_tests") || "{}"
         );
         saved[testId] = {
-          attemptedAt: new Date().toISOString(),
+          attemptedAt: attemptedAtIso,
           testTitle: testTitle,
+          subject: testSubject,
+          candidateName,
           totalQuestions: questions.length,
           score: totalScore,
           totalScore: maxScore,
@@ -370,6 +404,24 @@ function TestPlayerContent() {
           questionResults,
         };
         localStorage.setItem("ansh_attempted_tests", JSON.stringify(saved));
+
+        const list = JSON.parse(localStorage.getItem("ansh_test_attempts") || "[]");
+        const nextList = Array.isArray(list) ? list.filter((a: any) => a.id !== testId) : [];
+        nextList.unshift({
+          id: testId,
+          title: testTitle,
+          category: testSubject,
+          score: totalScore,
+          totalScore: maxScore,
+          accuracy: `${accuracy}%`,
+          timeTaken: timeTakenStr,
+          attemptedDate: new Date().toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+        });
+        localStorage.setItem("ansh_test_attempts", JSON.stringify(nextList));
       } catch (err) {
         console.error("Failed to save test result:", err);
       }
@@ -413,25 +465,29 @@ function TestPlayerContent() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col font-sans select-none">
-      {/* 1. TOP HEADER (Exact Screenshot 1 & 2) */}
-      <header className="h-14 border-b border-gray-200 bg-white px-4 md:px-6 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500 text-xs font-semibold">Candidate Name:</span>
-            <span className="text-[#0084FF] font-bold text-sm">Abhinav Srivastava</span>
+    <div className="min-h-[100dvh] lg:h-[100dvh] bg-white text-gray-900 flex flex-col font-sans select-none lg:overflow-hidden">
+      {/* 1. TOP HEADER (Mobile-safe sticky header — zero top cutoff) */}
+      <header className="min-h-14 py-2 border-b border-gray-200 bg-white px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0 sticky top-0 z-30">
+        <div className="flex items-center gap-2 sm:gap-5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-gray-500 text-[11px] sm:text-xs font-semibold hidden sm:inline">Candidate Name:</span>
+            <span className="text-[#0084FF] font-bold text-xs sm:text-sm truncate max-w-[115px] sm:max-w-[200px]">
+              {candidateName}
+            </span>
           </div>
-          <div className="h-4 w-[1px] bg-gray-200 hidden sm:block" />
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500 text-xs font-semibold">Test Name:</span>
-            <span className="text-gray-900 font-bold text-sm">{testTitle}</span>
+          <div className="h-4 w-[1px] bg-gray-200 shrink-0" />
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-gray-500 text-[11px] sm:text-xs font-semibold hidden md:inline">Test Name:</span>
+            <span className="text-gray-900 font-bold text-xs sm:text-sm truncate max-w-[140px] sm:max-w-xs">
+              {testTitle}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5">
             <span className="text-gray-500 text-xs font-semibold hidden md:inline">Remaining Time:</span>
-            <div className="bg-[#0084FF] text-white font-mono font-bold text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
+            <div className="bg-[#0084FF] text-white font-mono font-bold text-xs px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
               <Clock className="w-3.5 h-3.5" />
               <span>{formatTimer(timeLeft)}</span>
             </div>
@@ -439,39 +495,49 @@ function TestPlayerContent() {
 
           <button
             onClick={() => setShowInstructionsModal(true)}
-            className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-[4px] flex items-center gap-1"
+            className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-[4px] flex items-center gap-1 cursor-pointer"
           >
             <HelpCircle className="w-3.5 h-3.5 text-gray-500" />
-            <span>View Instructions</span>
+            <span className="hidden sm:inline">View Instructions</span>
+            <span className="sm:hidden">Info</span>
           </button>
         </div>
       </header>
 
       {/* 2. SECTION SUB-BAR */}
-      <div className="h-10 bg-[#F9FAFB] border-b border-gray-200 px-4 md:px-6 flex items-center justify-between shrink-0">
+      <div className="min-h-10 py-1.5 bg-[#F9FAFB] border-b border-gray-200 px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <div className="bg-white border border-gray-300 text-gray-800 text-xs font-bold px-3 py-1 rounded-[3px] flex items-center gap-2 shadow-sm">
-            <span>Maths</span>
+          <div className="bg-white border border-gray-300 text-gray-800 text-xs font-bold px-2.5 sm:px-3 py-1 rounded-[3px] flex items-center gap-1.5 shadow-sm">
+            <span>{testSubject}</span>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobilePaletteOpen(true)}
+            className="lg:hidden bg-indigo-50 border border-indigo-200 text-[#5A4BDA] text-xs font-bold px-2.5 py-1 rounded-[4px] flex items-center gap-1.5 cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Palette ({currentIdx + 1}/{questions.length})</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-gray-600">
-          <span>Marks for correct answer: <strong className="text-emerald-600">4</strong></span>
+        <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-gray-600">
+          <span>+<strong className="text-emerald-600">{positiveMarks}</strong> Correct</span>
           <span className="text-gray-300">|</span>
-          <span>Negative Marks: <strong className="text-red-500">1</strong></span>
+          <span>-<strong className="text-red-500">{negativeMarks}</strong> Wrong</span>
         </div>
       </div>
 
       {/* 3. MAIN BODY (Question Area + Question Palette) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden min-h-0">
         {/* LEFT / CENTER: QUESTION AND OPTIONS */}
-        <div className="flex-1 flex flex-col bg-white overflow-y-auto border-r border-gray-200">
+        <div className="flex-1 flex flex-col bg-white lg:overflow-y-auto lg:border-r border-gray-200 min-h-0">
           <div className="p-4 md:p-6 flex-1 flex flex-col">
             {/* Question Header */}
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
-              <span className="font-bold text-gray-800 text-base">
-                Question No. {currentQ.questionNumber}
+              <span className="font-bold text-gray-800 text-sm sm:text-base">
+                Question No. {currentQ.questionNumber || currentIdx + 1}
               </span>
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-gray-400">Single Choice</span>
@@ -479,19 +545,19 @@ function TestPlayerContent() {
             </div>
 
             {/* Question Text */}
-            <div className="text-gray-900 text-sm md:text-base leading-relaxed mb-6 font-normal">
+            <div className="text-gray-900 text-sm md:text-base leading-relaxed mb-5 font-normal">
               {currentQ.text}
             </div>
 
             {/* Options */}
-            <div className="space-y-3 max-w-2xl">
+            <div className="space-y-2.5 sm:space-y-3 max-w-2xl pb-4">
               {currentQ.options.map((opt) => {
                 const isSelected = selectedAnswers[currentQ.id] === opt.key;
                 return (
                   <label
                     key={opt.key}
                     onClick={() => handleSelectOption(opt.key)}
-                    className={`flex items-start gap-3 p-3.5 rounded border cursor-pointer transition-none ${
+                    className={`flex items-start gap-3 p-3 sm:p-3.5 rounded border cursor-pointer transition-none ${
                       isSelected
                         ? "border-[#0084FF] bg-[#F0F7FF]"
                         : "border-gray-200 hover:bg-gray-50 bg-white"
@@ -502,11 +568,11 @@ function TestPlayerContent() {
                       name={`question_${currentQ.id}`}
                       checked={isSelected}
                       onChange={() => handleSelectOption(opt.key)}
-                      className="mt-1 w-4 h-4 text-[#0084FF] border-gray-300 focus:ring-0 cursor-pointer"
+                      className="mt-1 w-4 h-4 text-[#0084FF] border-gray-300 focus:ring-0 cursor-pointer shrink-0"
                     />
-                    <div className="flex items-start gap-2">
-                      <span className="font-semibold text-gray-700 text-sm">{opt.key}.</span>
-                      <span className="text-gray-800 text-sm leading-snug">{opt.text}</span>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <span className="font-semibold text-gray-700 text-sm shrink-0">{opt.key}.</span>
+                      <span className="text-gray-800 text-sm leading-snug break-words">{opt.text}</span>
                     </div>
                   </label>
                 );
@@ -515,57 +581,66 @@ function TestPlayerContent() {
           </div>
 
           {/* 4. BOTTOM ACTION TOOLBAR */}
-          <div className="border-t border-gray-200 bg-white p-3 md:px-6 flex flex-col gap-2 shrink-0">
+          <div className="border-t border-gray-200 bg-white p-3 md:px-6 flex flex-col gap-2.5 shrink-0 sticky bottom-0 z-20">
             {/* Top row actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 <button
                   onClick={handleSaveAndNext}
-                  className="bg-[#00BA66] hover:bg-[#00A358] text-white font-bold text-xs uppercase px-5 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
+                  className="bg-[#00BA66] hover:bg-[#00A358] text-white font-bold text-[11px] sm:text-xs uppercase px-3 sm:px-5 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
                 >
                   SAVE & NEXT
                 </button>
                 <button
                   onClick={handleClear}
-                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs uppercase px-4 py-2.5 rounded-[4px] cursor-pointer"
+                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-[11px] sm:text-xs uppercase px-3 sm:px-4 py-2.5 rounded-[4px] cursor-pointer"
                 >
                   CLEAR
                 </button>
                 <button
                   onClick={handleSaveAndMarkForReview}
-                  className="bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white font-bold text-xs uppercase px-4 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
+                  className="bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white font-bold text-[11px] sm:text-xs uppercase px-3 sm:px-4 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
                 >
-                  SAVE & MARK FOR REVIEW
+                  SAVE & MARK
                 </button>
                 <button
                   onClick={handleMarkForReviewAndNext}
-                  className="bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold text-xs uppercase px-4 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
+                  className="bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold text-[11px] sm:text-xs uppercase px-3 sm:px-4 py-2.5 rounded-[4px] shadow-sm cursor-pointer"
                 >
-                  MARK FOR REVIEW & NEXT
+                  MARK & NEXT
                 </button>
               </div>
 
-              {/* Navigation Back & Next */}
-              <div className="flex items-center gap-2">
+              {/* Navigation Back & Next + Submit row on mobile */}
+              <div className="flex items-center justify-between sm:justify-end gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => moveToQuestion(currentIdx - 1)}
+                    disabled={currentIdx === 0}
+                    className="border border-gray-300 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-gray-700 font-bold text-xs uppercase px-3.5 sm:px-4 py-2 rounded-[4px] cursor-pointer"
+                  >
+                    &lt; BACK
+                  </button>
+                  <button
+                    onClick={() => moveToQuestion(currentIdx + 1)}
+                    disabled={currentIdx === questions.length - 1}
+                    className="border border-gray-300 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-gray-700 font-bold text-xs uppercase px-3.5 sm:px-4 py-2 rounded-[4px] cursor-pointer"
+                  >
+                    NEXT &gt;
+                  </button>
+                </div>
+
                 <button
-                  onClick={() => moveToQuestion(currentIdx - 1)}
-                  disabled={currentIdx === 0}
-                  className="border border-gray-300 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-gray-700 font-bold text-xs uppercase px-4 py-2 rounded-[4px] cursor-pointer"
+                  onClick={() => setShowSummaryModal(true)}
+                  className="sm:hidden bg-[#00BA66] hover:bg-[#00A358] text-white font-bold text-xs uppercase px-5 py-2 rounded-[4px] shadow-sm cursor-pointer"
                 >
-                  &lt; BACK
-                </button>
-                <button
-                  onClick={() => moveToQuestion(currentIdx + 1)}
-                  disabled={currentIdx === questions.length - 1}
-                  className="border border-gray-300 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-gray-700 font-bold text-xs uppercase px-4 py-2 rounded-[4px] cursor-pointer"
-                >
-                  NEXT &gt;
+                  SUBMIT
                 </button>
               </div>
             </div>
 
-            {/* Bottom submit row */}
-            <div className="flex items-center justify-end pt-1">
+            {/* Bottom submit row (Desktop) */}
+            <div className="hidden sm:flex items-center justify-end pt-1">
               <button
                 onClick={() => setShowSummaryModal(true)}
                 className="bg-[#00BA66] hover:bg-[#00A358] text-white font-bold text-xs uppercase px-8 py-2 rounded-[4px] shadow-sm cursor-pointer"
@@ -576,17 +651,39 @@ function TestPlayerContent() {
           </div>
         </div>
 
-        {/* RIGHT: QUESTION PALETTE SIDEBAR */}
-        <div className="w-full lg:w-80 bg-[#FAFAFA] border-t lg:border-t-0 border-gray-200 flex flex-col shrink-0">
+        {/* RIGHT: QUESTION PALETTE SIDEBAR (Desktop sidebar + Mobile slide-over drawer) */}
+        {mobilePaletteOpen && (
+          <div
+            onClick={() => setMobilePaletteOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          />
+        )}
+        <div
+          className={`${
+            mobilePaletteOpen
+              ? "fixed inset-y-0 right-0 z-50 w-[85%] max-w-xs shadow-2xl flex"
+              : "hidden lg:flex"
+          } lg:w-80 bg-[#FAFAFA] border-l border-gray-200 flex-col shrink-0`}
+        >
           {/* User Profile Mini Banner */}
-          <div className="p-4 border-b border-gray-200 bg-white flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-100 text-[#0084FF] font-bold flex items-center justify-center text-sm">
-              AS
+          <div className="p-4 border-b border-gray-200 bg-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-blue-100 text-[#0084FF] font-bold flex items-center justify-center text-sm shrink-0">
+                {candidateInitials}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-gray-900 truncate">{candidateName}</div>
+                <div className="text-[11px] text-gray-500 truncate">{candidateId}</div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs font-bold text-gray-900">Abhinav Srivastava</div>
-              <div className="text-[11px] text-gray-500">Student ID: AT-2026-9428</div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobilePaletteOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
+              aria-label="Close palette"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Legend / Status Badges */}
@@ -628,14 +725,14 @@ function TestPlayerContent() {
 
           {/* Section Indicator */}
           <div className="px-4 py-2.5 bg-[#EEF2F6] font-bold text-xs text-gray-700 flex items-center justify-between">
-            <span>SECTION : Maths</span>
+            <span>SECTION : {testSubject}</span>
           </div>
 
-          {/* 25 Questions Grid */}
+          {/* Questions Grid */}
           <div className="p-4 flex-1 overflow-y-auto">
             <div className="text-xs font-semibold text-gray-600 mb-3">Choose a Question</div>
             <div className="grid grid-cols-5 gap-2.5">
-              {questions.map((q) => renderPaletteButton(q))}
+              {questions.map((q, idx) => renderPaletteButton(q, idx))}
             </div>
           </div>
         </div>
@@ -778,12 +875,12 @@ function TestPlayerContent() {
                 Please read the following instructions carefully:
               </p>
               <ul className="list-disc pl-5 space-y-2">
-                <li>Total duration of this test is 15 minutes.</li>
+                <li>Total duration of this test is {Math.round(initialDurationSecs / 60)} minutes.</li>
                 <li>The clock has been set at the server and the countdown timer at the top displays remaining time.</li>
-                <li>There are 25 questions in this test. All questions carry equal marks.</li>
-                <li>Each correct answer will be awarded 4 marks. 1 mark will be deducted for each incorrect response.</li>
-                <li>Click on &apos;Save & Next&apos; to save your answer and move to the next question.</li>
-                <li>Click on &apos;Mark for Review & Next&apos; to save your answer for review.</li>
+                <li>There are {questions.length} questions in this test.</li>
+                <li>Each correct answer will be awarded {positiveMarks} marks. {negativeMarks} mark will be deducted for each incorrect response.</li>
+                <li>Click on &apos;Save &amp; Next&apos; to save your answer and move to the next question.</li>
+                <li>Click on &apos;Mark for Review &amp; Next&apos; to save your answer for review.</li>
               </ul>
             </div>
 

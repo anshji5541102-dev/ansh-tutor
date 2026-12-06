@@ -39,9 +39,9 @@ function ProfileContent() {
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   const [formData, setFormData] = useState({
-    name: profile?.name || user?.displayName || "Abhinav Srivastava",
-    phone: profile?.phone || user?.phoneNumber || "+91 75250 09428",
-    email: profile?.email || user?.email || "student@anshtutor.com",
+    name: profile?.name || user?.displayName || "Student",
+    phone: profile?.phone || user?.phoneNumber || "",
+    email: profile?.email || user?.email || "",
     class: selectedClass || "Class 8",
     board: "CBSE",
     city: "Lucknow",
@@ -49,21 +49,26 @@ function ProfileContent() {
     campus: "Rajajipuram Campus, Lucknow",
   });
 
-  // Load any previously persisted custom profile from localStorage on mount
+  // Keep form synced with live AuthContext & localStorage profile
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("ansh_user_profile");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setFormData((prev) => ({
-            ...prev,
-            ...parsed,
-          }));
-        }
-      } catch {}
-    }
-  }, []);
+    setFormData((prev) => {
+      let next = { ...prev };
+      if (typeof window !== "undefined") {
+        try {
+          const saved = localStorage.getItem("ansh_user_profile");
+          if (saved) {
+            next = { ...next, ...JSON.parse(saved) };
+          }
+        } catch {}
+      }
+      if (profile?.name && profile.name !== "Student") next.name = profile.name;
+      else if (user?.displayName) next.name = user.displayName;
+      if (profile?.phone || user?.phoneNumber) next.phone = profile?.phone || user?.phoneNumber || next.phone;
+      if (profile?.email || user?.email) next.email = profile?.email || user?.email || next.email;
+      if (selectedClass) next.class = selectedClass;
+      return next;
+    });
+  }, [profile, user, selectedClass]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -75,7 +80,7 @@ function ProfileContent() {
     }));
   };
 
-  const handleSaveChanges = (e: React.FormEvent) => {
+  const handleSaveChanges = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // 1. Save to localStorage
@@ -86,21 +91,35 @@ function ProfileContent() {
     }
 
     // 2. Update AuthContext profile & selectedClass
+    const nextProfile = {
+      id: profile?.id || "student-1",
+      firebase_uid: profile?.firebase_uid || user?.uid || "mock-uid",
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      role: (profile?.role || "student") as "student" | "tutor" | "admin",
+      class: formData.class,
+    };
     if (setProfile) {
-      setProfile({
-        id: profile?.id || "student-1",
-        firebase_uid: user?.uid || "mock-uid",
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        role: "student",
-        class: formData.class,
-      });
+      setProfile(nextProfile);
     }
 
     if (setSelectedClass && formData.class) {
       setSelectedClass(formData.class);
     }
+
+    // 3. Persist updated Candidate Name / Email to Supabase backend
+    try {
+      await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: nextProfile.id,
+          name: formData.name,
+          email: formData.email,
+        }),
+      });
+    } catch {}
 
     setIsEditing(false);
     setSaveSuccess(true);

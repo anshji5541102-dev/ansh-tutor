@@ -39,43 +39,49 @@ export default function StudyHomePage() {
   const userName = profile?.name || user?.displayName || 'Student'
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
-        const rawLive = JSON.parse(localStorage.getItem("ansh_admin_live") || "[]")
-        const payLaterQueue = JSON.parse(localStorage.getItem("ansh_pay_later_queue") || "[]")
-        const blockedSet = new Set<string>(
-          Array.isArray(payLaterQueue)
-            ? payLaterQueue.filter((q: any) => q.isBlocked).map((q: any) => q.batchTitle?.toLowerCase())
-            : []
-        )
+    const loadEnrolled = () => {
+      if (typeof window !== "undefined") {
+        try {
+          const stored = JSON.parse(localStorage.getItem("ansh_purchases") || "[]")
+          const rawLive = JSON.parse(localStorage.getItem("ansh_admin_live") || "[]")
+          const payLaterQueue = JSON.parse(localStorage.getItem("ansh_pay_later_queue") || "[]")
+          const blockedSet = new Set<string>(
+            Array.isArray(payLaterQueue)
+              ? payLaterQueue.filter((q: any) => q.isBlocked).map((q: any) => q.batchTitle?.toLowerCase())
+              : []
+          )
 
-        if (Array.isArray(stored) && stored.length > 0) {
-          const list = stored.map((p: any) => ({ id: p.id, title: p.title }))
-          setUserBatches(list)
-          setSelectedBatch(list[0].title)
-          setTempSelectedBatch(list[0].title)
+          if (Array.isArray(stored) && stored.length > 0) {
+            const list = stored.map((p: any) => ({ id: p.id, title: p.title }))
+            setUserBatches(list)
+            setSelectedBatch(list[0].title)
+            setTempSelectedBatch(list[0].title)
 
-          if (Array.isArray(rawLive)) {
-            const matchingLive = rawLive.filter((cls: any) =>
-              stored.some((p: any) => {
-                const idMatch = cls.batchId && p.id === cls.batchId
-                const titleMatch =
-                  cls.batch && p.title && p.title.toLowerCase().trim() === cls.batch.toLowerCase().trim()
-                const isBlocked = p.title && blockedSet.has(p.title.toLowerCase())
-                return (idMatch || titleMatch) && !isBlocked
-              })
-            )
-            setEnrolledLiveClasses(matchingLive)
+            if (Array.isArray(rawLive)) {
+              const matchingLive = rawLive.filter((cls: any) =>
+                stored.some((p: any) => {
+                  const idMatch = cls.batchId && p.id === cls.batchId
+                  const titleMatch =
+                    cls.batch && p.title && p.title.toLowerCase().trim() === cls.batch.toLowerCase().trim()
+                  const isBlocked = p.title && blockedSet.has(p.title.toLowerCase())
+                  return (idMatch || titleMatch) && !isBlocked
+                })
+              )
+              setEnrolledLiveClasses(matchingLive)
+            }
+            return
           }
-          return
-        }
-      } catch {}
-      setUserBatches([])
-      setEnrolledLiveClasses([])
-      setSelectedBatch('No Enrolled Batches')
-      setTempSelectedBatch('No Enrolled Batches')
+        } catch {}
+        setUserBatches([])
+        setEnrolledLiveClasses([])
+        setSelectedBatch('No Enrolled Batches')
+        setTempSelectedBatch('No Enrolled Batches')
+      }
     }
+
+    loadEnrolled()
+    window.addEventListener('ansh-app-refresh', loadEnrolled)
+    return () => window.removeEventListener('ansh-app-refresh', loadEnrolled)
   }, [])
 
   const allBatches = userBatches

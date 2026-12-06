@@ -26,35 +26,41 @@ export default function TestSeriesPage() {
   const [testsList, setTestsList] = useState<any[]>([])
 
   React.useEffect(() => {
-    let localTests: any[] = []
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
-        localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
-        const publishedLocal = localTests.filter((t) => (t.status || 'Published') === 'Published')
-        if (publishedLocal.length > 0) {
-          setTestsList(publishedLocal)
+    const loadTests = () => {
+      let localTests: any[] = []
+      if (typeof window !== 'undefined') {
+        try {
+          const stored = JSON.parse(localStorage.getItem('ansh_admin_tests') || '[]')
+          localTests = Array.isArray(stored) ? normalizeTestList(stored) : []
+          const publishedLocal = localTests.filter((t) => (t.status || 'Published') === 'Published')
+          if (publishedLocal.length > 0) {
+            setTestsList(publishedLocal)
+          }
+        } catch {
+          localTests = []
         }
-      } catch {
-        localTests = []
       }
+
+      fetch('/api/tests', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
+          const merged = mergeTestLists(serverTests, localTests).filter(
+            (t: any) => (t.status || 'Published') === 'Published'
+          )
+          setTestsList(merged)
+          if (typeof window !== 'undefined' && merged.length > 0) {
+            try {
+              localStorage.setItem('ansh_admin_tests', JSON.stringify(merged))
+            } catch {}
+          }
+        })
+        .catch(() => {})
     }
 
-    fetch('/api/tests', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const serverTests = Array.isArray(data?.tests) ? normalizeTestList(data.tests) : []
-        const merged = mergeTestLists(serverTests, localTests).filter(
-          (t: any) => (t.status || 'Published') === 'Published'
-        )
-        setTestsList(merged)
-        if (typeof window !== 'undefined' && merged.length > 0) {
-          try {
-            localStorage.setItem('ansh_admin_tests', JSON.stringify(merged))
-          } catch {}
-        }
-      })
-      .catch(() => {})
+    loadTests()
+    window.addEventListener('ansh-app-refresh', loadTests)
+    return () => window.removeEventListener('ansh-app-refresh', loadTests)
   }, [])
 
   const filteredTests = testsList.filter((t) => {
@@ -76,7 +82,7 @@ export default function TestSeriesPage() {
   })
 
   return (
-    <div className="h-screen bg-white flex flex-col overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
+    <div className="min-h-[100dvh] lg:h-[100dvh] bg-white flex flex-col lg:overflow-hidden font-sans selection:bg-[#5A4BDA] selection:text-white antialiased">
       {/* 1. TOP HEADER */}
       <StudyHeader
         mobileMenuOpen={mobileMenuOpen}

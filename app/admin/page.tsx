@@ -1190,10 +1190,77 @@ function AdminPortalContent() {
         safeLoad("ansh_admin_students", setStudentsList);
         safeLoad("ansh_admin_tickets", setSupportTickets);
         safeLoad("ansh_counseling_bookings", setCounselingBookings);
+
+        // Merge with Supabase shared platform state so Admin content stays synced across devices
+        fetch("/api/platform/state", { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            const s = data?.state;
+            if (!s) return;
+            const mergeById = (localArr: any[], serverArr: any[]) => {
+              const map = new Map<string, any>();
+              for (const item of Array.isArray(serverArr) ? serverArr : []) {
+                if (item?.id) map.set(item.id, item);
+              }
+              for (const item of Array.isArray(localArr) ? localArr : []) {
+                if (item?.id) map.set(item.id, item);
+              }
+              return Array.from(map.values());
+            };
+            const readLocalArr = (k: string) => {
+              try {
+                const p = JSON.parse(localStorage.getItem(k) || "[]");
+                return Array.isArray(p) ? p : [];
+              } catch {
+                return [];
+              }
+            };
+
+            const nextBatches = mergeById(readLocalArr("ansh_admin_batches"), s.batches);
+            const nextLive = mergeById(readLocalArr("ansh_admin_live"), s.live);
+            const nextLectures = mergeById(readLocalArr("ansh_admin_lectures"), s.lectures);
+            const nextDpps = mergeById(readLocalArr("ansh_admin_dpps"), s.dpps);
+            const nextNotes = mergeById(readLocalArr("ansh_admin_notes"), s.notes);
+            const nextLibrary = mergeById(readLocalArr("ansh_admin_library"), s.library);
+            const nextAnn = mergeById(readLocalArr("ansh_admin_announcements"), s.announcements);
+
+            if (nextBatches.length > 0) {
+              setBatchesList(nextBatches);
+              setSelectedBatchId((prev) => prev || nextBatches[0]?.id || "");
+            }
+            if (nextLive.length > 0) setLiveList(nextLive);
+            if (nextLectures.length > 0) setLecturesList(nextLectures);
+            if (nextDpps.length > 0) setDppsList(nextDpps);
+            if (nextNotes.length > 0) setNotesList(nextNotes);
+            if (nextLibrary.length > 0) setLibraryList(nextLibrary);
+            if (nextAnn.length > 0) setAnnouncements(nextAnn);
+          })
+          .catch(() => {});
       } catch {}
       hasMounted.current = true;
     }
   }, []);
+
+  // Debounced sync of Admin-managed platform lists to Supabase storage
+  useEffect(() => {
+    if (!hasMounted.current || typeof window === "undefined") return;
+    const timer = setTimeout(() => {
+      fetch("/api/platform/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batches: batchesList,
+          live: liveList,
+          lectures: lecturesList,
+          dpps: dppsList,
+          notes: notesList,
+          library: libraryList,
+          announcements,
+        }),
+      }).catch(() => {});
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [batchesList, liveList, lecturesList, dppsList, notesList, libraryList, announcements]);
 
   useEffect(() => {
     if (hasMounted.current && typeof window !== "undefined") {

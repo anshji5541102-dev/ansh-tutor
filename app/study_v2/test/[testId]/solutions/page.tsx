@@ -11,15 +11,37 @@ import {
   X,
   BookOpen,
   Bookmark,
+  LayoutGrid,
 } from "lucide-react";
 import { QuestionItem } from "@/lib/test-data";
+import { useAuth } from "@/context/AuthContext";
 
 function TestSolutionsContent() {
   const router = useRouter();
   const params = useParams();
   const testId = (params?.testId as string) || "";
+  const { user, profile } = useAuth();
+
+  const candidateName =
+    (profile?.name && profile.name !== "Student" ? profile.name.trim() : "") ||
+    user?.displayName?.trim() ||
+    profile?.name?.trim() ||
+    "Student";
+  const candidateInitials =
+    candidateName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || "")
+      .join("") || "ST";
+  const candidateId =
+    profile?.phone || user?.phoneNumber || (profile?.id ? profile.id.slice(0, 12) : "Candidate");
 
   const [testTitle, setTestTitle] = useState("Assessment");
+  const [testSubject, setTestSubject] = useState("General");
+  const [positiveMarks, setPositiveMarks] = useState<number>(4);
+  const [negativeMarks, setNegativeMarks] = useState<number>(1);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -27,6 +49,9 @@ function TestSolutionsContent() {
     const applyFound = (found: any) => {
       if (!found) return;
       if (found.title) setTestTitle(found.title);
+      if (found.subject) setTestSubject(found.subject);
+      if (found.positiveMarks !== undefined) setPositiveMarks(Number(found.positiveMarks));
+      if (found.negativeMarks !== undefined) setNegativeMarks(Number(found.negativeMarks));
       if (Array.isArray(found.questions) && found.questions.length > 0) {
         setQuestions(found.questions);
       }
@@ -173,11 +198,12 @@ function TestSolutionsContent() {
   const skippedCount = solutionsList.filter((q) => q.status === "skipped").length;
   const reviewCount = solutionsList.filter((q) => q.isReview).length;
 
-  const renderPaletteButton = (q: typeof solutionsList[0]) => {
-    const isCurrent = currentIdx === q.id - 1;
+  const renderPaletteButton = (q: typeof solutionsList[0], idx: number) => {
+    const isCurrent = currentIdx === idx;
+    const labelNum = q.questionNumber || idx + 1;
 
-    let shapeClass = "w-8 h-8 flex items-center justify-center font-bold text-xs ";
-    let content = <span>{q.questionNumber}</span>;
+    let shapeClass = "w-9 h-9 flex items-center justify-center font-bold text-xs ";
+    let content = <span>{labelNum}</span>;
 
     if (q.status === "correct") {
       shapeClass += "bg-[#00BA66] text-white rounded-t-lg rounded-b-sm";
@@ -192,7 +218,7 @@ function TestSolutionsContent() {
       shapeClass += " relative";
       content = (
         <>
-          <span>{q.questionNumber}</span>
+          <span>{labelNum}</span>
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#4338CA] border-2 border-white rounded-full" />
         </>
       );
@@ -204,8 +230,11 @@ function TestSolutionsContent() {
 
     return (
       <button
-        key={q.id}
-        onClick={() => setCurrentIdx(q.id - 1)}
+        key={q.id || idx}
+        onClick={() => {
+          setCurrentIdx(idx);
+          setMobilePaletteOpen(false);
+        }}
         className={`${shapeClass} transition-none cursor-pointer select-none`}
       >
         {content}
@@ -244,56 +273,71 @@ function TestSolutionsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col font-sans select-none">
-      {/* 1. TOP HEADER (Exact match with CBT exam header) */}
-      <header className="h-14 border-b border-gray-200 bg-white px-4 md:px-6 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500 text-xs font-semibold">Candidate Name:</span>
-            <span className="text-[#0084FF] font-bold text-sm">Abhinav Srivastava</span>
+    <div className="min-h-[100dvh] lg:h-[100dvh] bg-white text-gray-900 flex flex-col font-sans select-none lg:overflow-hidden">
+      {/* 1. TOP HEADER (Mobile-safe sticky header) */}
+      <header className="min-h-14 py-2 border-b border-gray-200 bg-white px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0 sticky top-0 z-30">
+        <div className="flex items-center gap-2 sm:gap-5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-gray-500 text-xs font-semibold hidden sm:inline">Candidate Name:</span>
+            <span className="text-[#0084FF] font-bold text-xs sm:text-sm truncate max-w-[115px] sm:max-w-[200px]">
+              {candidateName}
+            </span>
           </div>
-          <div className="h-4 w-[1px] bg-gray-200 hidden sm:block" />
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500 text-xs font-semibold">Test Name:</span>
-            <span className="text-gray-900 font-bold text-sm">{currentTestTitle}</span>
+          <div className="h-4 w-[1px] bg-gray-200 shrink-0" />
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-gray-500 text-xs font-semibold hidden md:inline">Test Name:</span>
+            <span className="text-gray-900 font-bold text-xs sm:text-sm truncate max-w-[140px] sm:max-w-xs">
+              {currentTestTitle}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="bg-emerald-50 text-emerald-700 font-bold text-xs px-3 py-1 rounded-full flex items-center gap-1.5 border border-emerald-200">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+          <div className="bg-emerald-50 text-emerald-700 font-bold text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full flex items-center gap-1.5 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Solutions Mode</span>
+            <span className="hidden sm:inline">Solutions Mode</span>
+            <span className="sm:hidden">Solutions</span>
           </div>
 
           <Link
             href={`/study_v2/test/${testId}/result`}
-            className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-bold px-3 py-1.5 rounded-[4px] flex items-center gap-1.5 transition-colors"
+            className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-[4px] flex items-center gap-1.5 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-gray-500" />
-            <span>Back to Result</span>
+            <span className="hidden sm:inline">Back to Result</span>
+            <span className="sm:hidden">Result</span>
           </Link>
         </div>
       </header>
 
       {/* 2. SECTION SUB-BAR */}
-      <div className="h-10 bg-[#F9FAFB] border-b border-gray-200 px-4 md:px-6 flex items-center justify-between shrink-0">
+      <div className="min-h-10 py-1.5 bg-[#F9FAFB] border-b border-gray-200 px-3 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <div className="bg-white border border-gray-300 text-gray-800 text-xs font-bold px-3 py-1 rounded-[3px] flex items-center gap-2 shadow-sm">
-            <span>Maths</span>
+          <div className="bg-white border border-gray-300 text-gray-800 text-xs font-bold px-2.5 sm:px-3 py-1 rounded-[3px] flex items-center gap-1.5 shadow-sm">
+            <span>{testSubject}</span>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobilePaletteOpen(true)}
+            className="lg:hidden bg-indigo-50 border border-indigo-200 text-[#5A4BDA] text-xs font-bold px-2.5 py-1 rounded-[4px] flex items-center gap-1.5 cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Palette ({currentIdx + 1}/{solutionsList.length})</span>
+          </button>
         </div>
 
         {/* Current question status badge */}
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
           {currentQ.status === "correct" && (
             <span className="bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-              <Check className="w-3 h-3 stroke-[3]" /> Correct (+4 Marks)
+              <Check className="w-3 h-3 stroke-[3]" /> Correct (+{positiveMarks})
             </span>
           )}
           {currentQ.status === "incorrect" && (
             <span className="bg-red-100 text-red-800 font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-              <X className="w-3 h-3 stroke-[3]" /> Incorrect (-1 Mark)
+              <X className="w-3 h-3 stroke-[3]" /> Incorrect (-{negativeMarks})
             </span>
           )}
           {currentQ.status === "skipped" && (
@@ -308,17 +352,17 @@ function TestSolutionsContent() {
             </span>
           )}
 
-          <span className="text-gray-300">|</span>
-          <span className="text-gray-600">Marks for correct: <strong className="text-emerald-600">4</strong></span>
-          <span className="text-gray-300">|</span>
-          <span className="text-gray-600">Negative Marks: <strong className="text-red-500">1</strong></span>
+          <span className="text-gray-300 hidden sm:inline">|</span>
+          <span className="text-gray-600 hidden sm:inline">Correct: <strong className="text-emerald-600">+{positiveMarks}</strong></span>
+          <span className="text-gray-300 hidden sm:inline">|</span>
+          <span className="text-gray-600 hidden sm:inline">Negative: <strong className="text-red-500">-{negativeMarks}</strong></span>
         </div>
       </div>
 
       {/* 3. MAIN BODY (Question & Detailed Solution + Question Palette) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden min-h-0">
         {/* LEFT / CENTER: QUESTION, OPTIONS & DETAILED STEP-BY-STEP SOLUTION */}
-        <div className="flex-1 flex flex-col bg-white overflow-y-auto border-r border-gray-200">
+        <div className="flex-1 flex flex-col bg-white lg:overflow-y-auto lg:border-r border-gray-200 min-h-0">
           <div className="p-4 md:p-6 flex-1 flex flex-col space-y-6">
             {/* Question Header with Bookmark Option */}
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
@@ -463,17 +507,39 @@ function TestSolutionsContent() {
           </div>
         </div>
 
-        {/* RIGHT: QUESTION PALETTE SIDEBAR */}
-        <div className="w-full lg:w-80 bg-[#FAFAFA] border-t lg:border-t-0 border-gray-200 flex flex-col shrink-0">
+        {/* RIGHT: QUESTION PALETTE SIDEBAR (Desktop sidebar + Mobile drawer) */}
+        {mobilePaletteOpen && (
+          <div
+            onClick={() => setMobilePaletteOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          />
+        )}
+        <div
+          className={`${
+            mobilePaletteOpen
+              ? "fixed inset-y-0 right-0 z-50 w-[85%] max-w-xs shadow-2xl flex"
+              : "hidden lg:flex"
+          } lg:w-80 bg-[#FAFAFA] border-l border-gray-200 flex-col shrink-0`}
+        >
           {/* User Profile Mini Banner */}
-          <div className="p-4 border-b border-gray-200 bg-white flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-100 text-[#0084FF] font-bold flex items-center justify-center text-sm">
-              AS
+          <div className="p-4 border-b border-gray-200 bg-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-blue-100 text-[#0084FF] font-bold flex items-center justify-center text-sm shrink-0">
+                {candidateInitials}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-gray-900 truncate">{candidateName}</div>
+                <div className="text-[11px] text-gray-500 truncate">{candidateId}</div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs font-bold text-gray-900">Abhinav Srivastava</div>
-              <div className="text-[11px] text-gray-500">Student ID: AT-2026-9428</div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobilePaletteOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
+              aria-label="Close palette"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Solutions Legend */}
@@ -506,14 +572,14 @@ function TestSolutionsContent() {
 
           {/* Section Indicator */}
           <div className="px-4 py-2.5 bg-[#EEF2F6] font-bold text-xs text-gray-700 flex items-center justify-between">
-            <span>SECTION : Maths</span>
+            <span>SECTION : {testSubject}</span>
           </div>
 
-          {/* 25 Questions Grid */}
+          {/* Questions Grid */}
           <div className="p-4 flex-1 overflow-y-auto">
             <div className="text-xs font-semibold text-gray-600 mb-3">Jump to Question Solution</div>
             <div className="grid grid-cols-5 gap-2.5">
-              {solutionsList.map((q) => renderPaletteButton(q))}
+              {solutionsList.map((q, idx) => renderPaletteButton(q, idx))}
             </div>
           </div>
 
