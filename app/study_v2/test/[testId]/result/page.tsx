@@ -21,22 +21,9 @@ import {
 function TestResultContent() {
   const router = useRouter();
   const params = useParams();
-  const testId = (params?.testId as string) || "permutations-and-combinations";
+  const testId = (params?.testId as string) || "";
 
-  const testTitleMap: Record<string, string> = {
-    "permutations-and-combinations": "Permutations and Combinations",
-    "relations-and-functions": "Relations and Functions",
-    vectors: "Vectors",
-    "quadratic-equations": "Quadratic Equations",
-    determinants: "Determinants",
-    matrices: "Matrices",
-    "dpp-1": "Relations and Functions (i)",
-  };
-
-  const [resolvedTitle, setResolvedTitle] = useState(
-    testTitleMap[testId] ||
-    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-  );
+  const [resolvedTitle, setResolvedTitle] = useState("Assessment");
   const currentTestTitle = resolvedTitle;
 
   useEffect(() => {
@@ -60,21 +47,20 @@ function TestResultContent() {
       .catch(() => {});
   }, [testId]);
 
-  // Dynamic or simulated test performance
   const [stats, setStats] = useState({
-    score: 4,
-    totalScore: 100,
-    correct: 1,
+    score: 0,
+    totalScore: 0,
+    correct: 0,
     incorrect: 0,
-    skipped: 24,
-    totalQuestions: 25,
-    marksObtained: 4,
+    skipped: 0,
+    totalQuestions: 0,
+    marksObtained: 0,
     marksLost: 0,
-    marksSkipped: 96,
-    accuracy: 100,
-    completed: 4,
-    timeTaken: "00:00:30",
-    attemptedDate: "02 Nov 2026",
+    marksSkipped: 0,
+    accuracy: 0,
+    completed: 0,
+    timeTaken: "00:00:00",
+    attemptedDate: "Not Attempted",
     attemptNumber: "Attempt 1",
   });
 

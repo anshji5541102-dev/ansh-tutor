@@ -17,25 +17,9 @@ type QuestionStatus = "not-visited" | "not-answered" | "answered" | "marked" | "
 function TestPlayerContent() {
   const router = useRouter();
   const params = useParams();
-  const testId = (params?.testId as string) || "dpp-1";
+  const testId = (params?.testId as string) || "";
 
-  const testTitleMap: Record<string, string> = {
-    vectors: "Vectors",
-    "quadratic-equations": "Quadratic Equations",
-    determinants: "Determinants",
-    "relations-and-functions": "Relations and Functions",
-    "permutations-and-combinations": "Permutations and Combinations",
-    matrices: "Matrices",
-    "dpp-1": "Relations and Functions (i)",
-  };
-  const currentTestTitle =
-    testTitleMap[testId] ||
-    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const [testTitle, setTestTitle] = useState(
-    testTitleMap[testId] ||
-    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-  );
+  const [testTitle, setTestTitle] = useState("Assessment");
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [positiveMarks, setPositiveMarks] = useState<number>(4);
   const [negativeMarks, setNegativeMarks] = useState<number>(1);

@@ -17,22 +17,9 @@ import { QuestionItem } from "@/lib/test-data";
 function TestSolutionsContent() {
   const router = useRouter();
   const params = useParams();
-  const testId = (params?.testId as string) || "permutations-and-combinations";
+  const testId = (params?.testId as string) || "";
 
-  const testTitleMap: Record<string, string> = {
-    "permutations-and-combinations": "Permutations and Combinations",
-    "relations-and-functions": "Relations and Functions",
-    vectors: "Vectors",
-    "quadratic-equations": "Quadratic Equations",
-    determinants: "Determinants",
-    matrices: "Matrices",
-    "dpp-1": "Relations and Functions (i)",
-  };
-
-  const [testTitle, setTestTitle] = useState(
-    testTitleMap[testId] ||
-    testId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-  );
+  const [testTitle, setTestTitle] = useState("Assessment");
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 

@@ -22,20 +22,14 @@ function TestInstructionsContent() {
     totalMarks: number
     positiveMarks: number
     negativeMarks: number
-  }>({
-    durationMins: 60,
-    totalQuestions: 25,
-    totalMarks: 100,
-    positiveMarks: 4,
-    negativeMarks: 1,
-  })
+  } | null>(null)
 
   React.useEffect(() => {
     const applyFound = (found: any) => {
       if (!found) return
-      const qCount = found.questions?.length || found.totalQuestions || found.questionsCount || 25
+      const qCount = found.questions?.length || found.totalQuestions || found.questionsCount || 0
       const pos = found.positiveMarks !== undefined ? Number(found.positiveMarks) : 4
-      const neg = found.negativeMarks !== undefined ? Number(found.negativeMarks) : 1
+      const neg = found.negativeMarks !== undefined ? Number(found.negativeMarks) : 0
       const totalMarks = found.totalMarks ?? qCount * pos
       setTestMeta({
         title: found.title,
@@ -149,7 +143,7 @@ function TestInstructionsContent() {
               <h2 className="text-sm sm:text-[15px] font-bold text-[#1B212D]">
                 Please read the instructions carefully
               </h2>
-              {testMeta.title && (
+              {testMeta?.title && (
                 <p className="text-xs text-[#5A4BDA] font-bold mt-1">
                   {testMeta.title} {testMeta.grade ? `• ${testMeta.grade}` : ''} {testMeta.subject ? `• ${testMeta.subject}` : ''}
                 </p>
@@ -158,16 +152,16 @@ function TestInstructionsContent() {
 
             <ol className="list-decimal list-outside pl-5 space-y-3.5 text-xs sm:text-[13.5px] leading-relaxed text-gray-700">
               <li>
-                Total duration of Test is <span className="font-bold text-gray-900">{testMeta.durationMins} min</span>.
+                Total duration of Test is <span className="font-bold text-gray-900">{testMeta ? `${testMeta.durationMins} min` : 'Loading...'}</span>.
               </li>
               <li>
-                The test consists of <span className="font-bold text-gray-900">{testMeta.totalQuestions} questions</span>. The maximum marks are <span className="font-bold text-gray-900">{testMeta.totalMarks}</span>.
+                The test consists of <span className="font-bold text-gray-900">{testMeta ? `${testMeta.totalQuestions} questions` : 'Loading...'}</span>. The maximum marks are <span className="font-bold text-gray-900">{testMeta ? testMeta.totalMarks : 'Loading...'}</span>.
               </li>
               <li>
                 There is only one correct response for each objective type question.
               </li>
               <li>
-                Each correct answer will give <span className="font-bold text-gray-900">{testMeta.positiveMarks} marks</span> while <span className="font-bold text-gray-900">{testMeta.negativeMarks} Mark</span> will be deducted for a wrong response for both the Objective and integer type Questions.
+                Each correct answer will give <span className="font-bold text-gray-900">{testMeta ? `${testMeta.positiveMarks} marks` : '—'}</span> while <span className="font-bold text-gray-900">{testMeta ? `${testMeta.negativeMarks} Mark` : '—'}</span> will be deducted for a wrong response for both the Objective and integer type Questions.
               </li>
             </ol>
           </div>

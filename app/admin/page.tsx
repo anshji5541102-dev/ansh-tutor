@@ -621,11 +621,11 @@ function AdminPortalContent() {
 
   // Step 1: Details & Marking Scheme
   const [wizTitle, setWizTitle] = useState("");
-  const [wizCode, setWizCode] = useState("DPP 03");
+  const [wizCode, setWizCode] = useState("");
   const [wizCategory, setWizCategory] = useState<"FULL_MOCK" | "CHAPTER_TEST" | "DPP_QUIZ">("DPP_QUIZ");
   const [wizSubject, setWizSubject] = useState("Mathematics");
   const [wizGrade, setWizGrade] = useState<string>(DEFAULT_MIGRATED_TEST_GRADE);
-  const [wizChapter, setWizChapter] = useState("CH - 01 Rational Numbers");
+  const [wizChapter, setWizChapter] = useState("");
   const [wizDuration, setWizDuration] = useState<number>(20);
   const [wizPositiveMarks, setWizPositiveMarks] = useState<number>(4);
   const [wizNegativeMarks, setWizNegativeMarks] = useState<number>(1);
